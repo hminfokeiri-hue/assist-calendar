@@ -928,7 +928,7 @@ var S={
   editing:null, addingPlanTo:null, newService:"", loginMode:null, pin:"", loginErr:"", loginBusy:false,
   newMember:"", siteQuery:"", siteGroup:"all", annMonth:0, printing:false,
   fyConfirm:false, scrollTop:false, loginId:"", memberPin:"", availDraft:{}, err:null,
-  imp:null, impBusy:false, impMsg:"", calRich:true, showMates:true, printNames:true, printLayout:"grid", hist:null, findQ:"", mpick:false, pickYear:null, printFor:null, viewMember:null, addOpen:false, addName:"", addId:"", addPin:"", addAdminPin:"", addErr:"", addBusy:false, addDone:null, addingMember:false, pinEdit:null, pinNew:"", pinAdmin:"", pinErr:"", pinBusy:false, pinShow:false, siteEdit:null, seErr:"", seBusy:false, seConfirm:false, cFilter:"active", sortMode:false, delMember:null, delBusy:false, delErr:"", teamNote:"",
+  imp:null, impBusy:false, impMsg:"", calRich:true, showMates:true, printNames:true, printLayout:"grid", printKind:"sched", mxOrient:null, mxAvail:true, mxEmpty:true, hist:null, findQ:"", mpick:false, pickYear:null, printFor:null, viewMember:null, addOpen:false, addName:"", addId:"", addPin:"", addAdminPin:"", addErr:"", addBusy:false, addDone:null, addingMember:false, pinEdit:null, pinNew:"", pinAdmin:"", pinErr:"", pinBusy:false, pinShow:false, siteEdit:null, seErr:"", seBusy:false, seConfirm:false, cFilter:"active", sortMode:false, delMember:null, delBusy:false, delErr:"", teamNote:"",
   contacts:{}, ctEdit:null, ctErr:"", ctBusy:false, cti:null, ctiBusy:false, ctiMsg:"", fax:null, fx:null, faxCfg:{}
 };
 var _lastTab=null;
@@ -963,7 +963,8 @@ function isViewer(){ return !!(S.session&&S.session.role==="viewer"); }
 /* 見るだけ用で押してよいボタン（これ以外は表示しない・押しても何もしない） */
 var VIEW_OK=["noop","logout","refresh","tab","cal-rich","mates","pnames","print-layout","find-clear",
   "mpick","pick-y","pick-m","mon","day","site","member-view","cfil","mday","mmon","mprint",
-  "hist-load","hist-close","hist-day","close","close-bg","fy","print","print-for","print-close","print-go"];
+  "hist-load","hist-close","hist-day","close","close-bg","fy","print","print-for","print-close","print-go",
+  "print-matrix","mx-orient","mx-avail","mx-empty"];
 var VIEW_FIELDS=["findQ","siteQuery","annMonth","siteGroup"];
 function lockView(root){
   root.querySelectorAll("[data-act]").forEach(function(b){
@@ -1567,6 +1568,7 @@ function viewGrid(){
   }
 
   var h=monthBar('<span id="gshort">'+gridShort()+'</span>');
+  h+='<button class="pdf-btn" data-act="print-matrix">配置表を印刷する（PDF）</button>';
   h+='<div class="gwrap" data-keep-scroll="grid"><table class="gtable"><thead><tr>'+
       '<th class="gd">日</th><th class="gs">現場・時間・人数</th>'+
       ms.map(function(m){ return '<th class="gm"><span class="gm-n">'+esc(m.name)+'</span></th>'; }).join("")+
@@ -4058,10 +4060,179 @@ function printSheetList(forMember){
       ' '+pad(now.getHours())+':'+pad(now.getMinutes())+'　株式会社ホームメンテナンス</div></div>';
 }
 
+/* ============ 配置表（列＝協力者 / 行＝日付・現場）の印刷 ============
+   画面の「配置表」タブと同じ並び・同じ○×を、A4の紙に出す。
+   行が多い月は次のページにつづき、見出し（協力者名）は各ページにくり返す。 */
+function mxOrient(){
+  if(S.mxOrient==="portrait" || S.mxOrient==="landscape") return S.mxOrient;
+  return gridMembers().length>12 ? "landscape" : "portrait";   /* 協力者が多いときは、よこ向き */
+}
+
+function mxCss(){
+  return [
+"@page{size:A4 "+mxOrient()+";margin:8mm}",
+".mxscroll{overflow-x:auto}",
+".mxtable{border-collapse:collapse;table-layout:fixed;font-size:8pt;color:#222;background:#fff}",
+".mxtable col.c-d{width:9mm} .mxtable col.c-s{width:44mm}",
+".mxtable th,.mxtable td{border:.25mm solid #8A949C;padding:0}",
+".mxtable thead{display:table-header-group} .mxtable tfoot{display:table-row-group}",
+".mxtable tr{break-inside:avoid;page-break-inside:avoid}",
+".mxtable thead th{background:#F3ECD9;color:#3A3120;font-weight:800;border-bottom:.5mm solid #333}",
+".mxtable thead th.mh-d,.mxtable thead th.mh-s{font-size:8pt;padding:1mm;vertical-align:bottom;text-align:center}",
+".mxtable thead th.mh-s{text-align:left}",
+".mxtable thead th.mcm{height:var(--mxh,22mm);vertical-align:bottom;text-align:center;padding:1mm 0 .8mm}",
+".mcm span{writing-mode:vertical-rl;text-orientation:mixed;display:inline-block;white-space:nowrap;",
+"  font-size:8pt;font-weight:800;line-height:1.1;overflow:hidden}",
+".mcd{text-align:center;line-height:1.05;padding:.5mm 0;vertical-align:middle}",
+".mcd b{display:block;font-size:10pt;font-weight:800;font-variant-numeric:tabular-nums}",
+".mcd small{display:block;font-size:6.5pt;color:#555;font-weight:700}",
+".mcd.sun b,.mcd.sun small{color:#B3352C} .mcd.sat b,.mcd.sat small{color:#2B6CB0}",
+".mcd small.mh{font-size:6pt;color:#B3352C}",
+".mcs{text-align:left;padding:.6mm 1.2mm;line-height:1.15;vertical-align:middle}",
+".mcs b{display:block;font-size:8pt;font-weight:700;word-break:break-all}",
+".mcs b.t-tottori{color:#2B6CB0} .mcs b.t-sawa{color:#0E7C63}",
+".mcs small{display:block;font-size:6.5pt;color:#555;font-variant-numeric:tabular-nums}",
+".mcs small.short{color:#B3352C;font-weight:800}",
+".mcs small.none{color:#999}",
+".mc{height:6.4mm;text-align:center;vertical-align:middle;font-size:9pt;font-weight:800;color:#C9CFD3}",
+".mc.on{color:#0B6B55;background:#E3F2EC}",
+".mc.x{color:#B3352C;background:#FBEEEC;font-size:8pt}",
+".mc.dayok{color:#8FBFAF;font-size:7.5pt}",
+".mc.dayng{color:#C2A29D;background:#FAF3F2;font-size:7.5pt}",
+".mc.on.warn{background:#FFE3A3;color:#7A4A00;outline:.5mm solid #D68A00;outline-offset:-.5mm}",
+".mxtable tr.nd td{border-top:.5mm solid #333}",
+".mxtable tr.sunr .mcd,.mxtable tr.sunr .mcs{background:#FCF4F3}",
+".mxtable tr.satr .mcd,.mxtable tr.satr .mcs{background:#F5F8FC}",
+".mxtable tfoot th,.mxtable tfoot td{background:#F3ECD9;font-weight:800;text-align:center;font-size:8pt;",
+"  border-top:.5mm solid #333;padding:.8mm 0}",
+".mxtable tfoot th{text-align:left;padding-left:1.2mm}",
+".legend span.mx-k{white-space:nowrap}",
+"@media print{",
+"  .mxscroll{overflow:visible}",
+"  .mxtable{max-width:100%}",
+"  .sheetp.mxsheet{break-inside:auto !important;page-break-inside:auto !important}",
+"}"
+  ].join("\n");
+}
+
+function printSheetMatrix(){
+  var p=S.ym.split("-").map(Number), year=p[0], mon=p[1], total=daysInMonth(S.ym);
+  var ms=gridMembers(), A=(S.month.avail||{});
+  var withAvail=(S.mxAvail!==false), withEmpty=(S.mxEmpty!==false);
+  var now=new Date();
+
+  var head='<div class="phead">'+
+      '<div class="phead-l"><div class="ph-en">'+EN_MONTHS[mon-1]+'</div>'+
+        '<div class="ph-reiwa">令和'+reiwa(year)+'年</div></div>'+
+      '<div class="phead-c"><div class="ph-yr">'+year+'年</div>'+
+        '<div class="ph-mon"><b>'+mon+'</b>月</div>'+
+        '<div class="ph-sub">定期清掃　配置表</div></div>'+
+      '<div class="phead-r"><div class="ph-who">協力者 '+ms.length+'名</div>'+
+        '<div class="ph-note">○＝配置　×＝この現場には入らない</div></div>'+
+    '</div>';
+  if(!ms.length) return '<div class="sheetp mxsheet">'+head+'<p>協力者が登録されていません。</p></div>';
+
+  /* 行：画面の配置表と同じ（日付ごとに、現場が1行ずつ。現場のない日は1行） */
+  var rows=[];
+  for(var d=1; d<=total; d++){
+    var date=S.ym+"-"+pad(d), jobs=(S.month.jobs||{})[date]||[];
+    if(!jobs.length){ if(withEmpty) rows.push({date:date, job:null, first:true}); continue; }
+    jobs.forEach(function(j,i){ rows.push({date:date, job:j, first:i===0}); });
+  }
+
+  /* 協力者名のたて書きの高さ：いちばん長い名前に合わせる */
+  var maxW=0; ms.forEach(function(m){ var w=textW(m.name); if(w>maxW) maxW=w; });
+  var hmm=Math.min(36, Math.max(14, Math.round(maxW*2.95+3)));
+
+  var body=rows.map(function(r){
+    var dow=parseYmd(r.date).getDay(), dc=dayCls(r.date), j=r.job, hn=holName(r.date);
+    var cls=(r.first?"nd ":"")+(dc==="sun"?"sunr":dc==="sat"?"satr":"");
+    var left='<td class="mcd '+dc+'">'+(r.first
+      ? '<b>'+Number(r.date.slice(-2))+'</b><small>'+WD[dow]+'</small>'+(hn?'<small class="mh">祝</small>':'')
+      : '')+'</td>';
+    var site, cells;
+    if(!j){
+      site='<td class="mcs"><small class="none">予定なし'+(hn?'（'+esc(hn)+'）':'')+'</small></td>';
+      cells=ms.map(function(m){
+        var st=withAvail?((A[m.id]||{})[r.date]):null;
+        return '<td class="mc'+(st==="ng"?" dayng":st==="ok"?" dayok":"")+'">'+
+          (st==="ng"?"×":st==="ok"?"○":"")+'</td>';
+      }).join("");
+    }else{
+      var n=(j.assigned||[]).length, short=n<(j.need||0), tn=siteTone(j.site);
+      site='<td class="mcs"><b class="'+(tn?"t-"+tn:"")+'">'+esc(j.site)+'</b>'+
+        '<small class="'+(short?"short":"")+'">'+esc(j.start||"時間未定")+'　'+n+'/'+(j.need||0)+'人</small></td>';
+      cells=ms.map(function(m){
+        var on=(j.assigned||[]).indexOf(m.id)>=0;        /* この現場に配置 */
+        var jng=(j.ng||[]).indexOf(m.id)>=0;             /* この現場には入らない */
+        var av=(A[m.id]||{})[r.date];                    /* ご本人の申告（その日ぜんぶ） */
+        var cc="", tx="";
+        if(on){ cc=(av==="ng")?" on warn":" on"; tx="○"; }
+        else if(jng){ cc=" x"; tx="×"; }
+        else if(withAvail && av==="ng"){ cc=" dayng"; tx="×"; }
+        else if(withAvail && av==="ok"){ cc=" dayok"; tx="○"; }
+        return '<td class="mc'+cc+'">'+tx+'</td>';
+      }).join("");
+    }
+    return '<tr class="'+cls+'">'+left+site+cells+'</tr>';
+  }).join("");
+
+  /* いちばん下の「計」：この月の件数 */
+  var counts={};
+  Object.keys(S.month.jobs||{}).forEach(function(k){
+    S.month.jobs[k].forEach(function(j){ (j.assigned||[]).forEach(function(id){ counts[id]=(counts[id]||0)+1; }); });
+  });
+  var foot='<tr><th colspan="2">計（この月の件数）</th>'+
+    ms.map(function(m){ return '<td>'+(counts[m.id]||0)+'</td>'; }).join("")+'</tr>';
+
+  var legend='<div class="legend"><span class="mx-k"><i class="t">■</i>鳥取県</span>'+
+    '<span class="mx-k"><i class="s">■</i>さわ病院</span>'+
+    '<span class="mx-k">○＝配置　×＝この現場には入らない</span>'+
+    (withAvail?'<span class="mx-k">うすい○×＝ご本人の出欠（○出られる／×出られない）</span>':'')+
+    '<span class="mx-k">オレンジ＝出られないと言っている方を配置（要確認）</span>'+
+    '<span class="mx-k">赤い人数＝人が足りない</span></div>';
+
+  return '<div class="sheetp mxsheet">'+head+
+    '<div class="mxscroll"><table class="mxtable" style="--mxh:'+hmm+'mm;width:calc(53mm + '+ms.length+' * 12mm)">'+
+      '<colgroup><col class="c-d"><col class="c-s">'+ms.map(function(){ return '<col>'; }).join("")+'</colgroup>'+
+      '<thead><tr><th class="mh-d">日</th><th class="mh-s">現場・時間・人数</th>'+
+        ms.map(function(m){ return '<th class="mcm"><span>'+esc(m.name)+'</span></th>'; }).join("")+'</tr></thead>'+
+      '<tbody>'+body+'</tbody><tfoot>'+foot+'</tfoot></table></div>'+
+    '<div class="pbottom">'+legend+
+      '<div class="pfoot">出力：'+now.getFullYear()+'/'+pad(now.getMonth()+1)+'/'+pad(now.getDate())+
+      ' '+pad(now.getHours())+':'+pad(now.getMinutes())+'　株式会社ホームメンテナンス</div></div></div>';
+}
+
+/* 配置表の印刷プレビュー（向き・出欠・予定のない日をえらべる） */
+function viewPrintMatrix(){
+  var ori=mxOrient(), withAvail=(S.mxAvail!==false), withEmpty=(S.mxEmpty!==false);
+  function chip(on, act, v, label){
+    return '<button class="pchip'+(on?" on":"")+'" data-act="'+act+'" data-v="'+v+'">'+label+'</button>';
+  }
+  var picker='<div class="pv-pick">'+
+    '<div class="pchips pv-lbl"><span class="pv-tag">向き</span>'+
+      chip(ori==="portrait","mx-orient","portrait","たて")+chip(ori==="landscape","mx-orient","landscape","よこ")+'</div>'+
+    '<div class="pchips pv-lbl"><span class="pv-tag">出欠</span>'+
+      chip(withAvail,"mx-avail","1","ご本人の出欠も入れる")+chip(!withAvail,"mx-avail","0","配置だけ")+'</div>'+
+    '<div class="pchips pv-lbl"><span class="pv-tag">予定のない日</span>'+
+      chip(withEmpty,"mx-empty","1","のせる")+chip(!withEmpty,"mx-empty","0","はぶく")+'</div>'+
+    '<p class="pv-hint">用紙はA4です。協力者が13名以上のときは、はじめから「よこ」になります。'+
+      '行が多い月は次のページにつづき、協力者名の見出しは各ページにくり返されます。</p></div>';
+  var note="「PDF／印刷」をおすと別の画面がひらき、印刷の設定が出ます。iPhoneでは「PDFとして保存」も選べます。"+
+    "別の画面がひらかないときは、ブラウザのポップアップの設定をご確認ください。";
+  return '<div class="pv"><style>'+mxCss()+'</style><div class="pv-bar">'+
+      '<button data-act="print-close">とじる</button>'+
+      '<button class="go" data-act="print-go">PDF／印刷</button></div>'+
+    picker+
+    '<div class="pv-note">'+note+'</div>'+
+    printSheetMatrix()+'</div>';
+}
+
 /* 印刷ウィンドウ用のCSS。縦型リストのときは用紙をたて向きにする。 */
 function printCss(){
-  var orient = (S.printLayout==="list") ? "portrait" : "landscape";
-  return [
+  var matrix = (S.printKind==="matrix");
+  var orient = matrix ? mxOrient() : ((S.printLayout==="list") ? "portrait" : "landscape");
+  var css = [
 "*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}",
 "body{margin:0;padding:14px;background:#7B8590;",
 "  font-family:'Hiragino Kaku Gothic ProN','Hiragino Sans','Noto Sans JP','Yu Gothic',system-ui,sans-serif;",
@@ -4145,10 +4316,13 @@ function printCss(){
 "  .ltable tr{break-inside:avoid}",
 "}"
 ].join("\n");
+  if(matrix) css += "\n" + mxCss();
+  return css;
 }
 
 /* 印刷する用紙ぜんぶ */
 function printSheetsHtml(){
+  if(S.printKind==="matrix") return printSheetMatrix();
   var adm=isAdmin(), me=meId(), sel=S.printFor;
   if(!adm) return printSheet(me);
   if(sel==="each"){
@@ -4160,6 +4334,7 @@ function printSheetsHtml(){
 }
 function printTitle(){
   var p=S.ym.split("-");
+  if(S.printKind==="matrix") return p[0]+"年"+Number(p[1])+"月 配置表";
   var who = !isAdmin() ? (memberName(meId())||"") :
     (S.printFor==="each" ? "協力者ごと" : (S.printFor ? memberName(S.printFor) : "全員"));
   return p[0]+"年"+Number(p[1])+"月 作業予定表 "+who;
@@ -4192,6 +4367,7 @@ function doPrint(){
 }
 
 function viewPrint(){
+  if(S.printKind==="matrix") return viewPrintMatrix();
   var adm=isAdmin();
   var sel=S.printFor;
   var list=(S.printLayout==="list");
@@ -4424,7 +4600,7 @@ document.addEventListener("click", async function(ev){
       if(fyOfYm(S.ym)!==S.fy && !S.annualByFy[fyOfYm(S.ym)]) subscribeAnnual(fyOfYm(S.ym));
       render(); break;
     }
-    case "mprint": S.viewMember=null; S.printing=true; S.printFor=v; S.scrollTop=true; render(); break;
+    case "mprint": S.viewMember=null; S.printing=true; S.printKind="sched"; S.printFor=v; S.scrollTop=true; render(); break;
     case "hist-load": await loadSiteHistory(v); break;
 
     /* 配置表の升：おすたびに ○ → ✕ → 空白 */
@@ -4679,9 +4855,14 @@ document.addEventListener("click", async function(ev){
     case "imp-run": await impRun(); break;
 
     /* 印刷 */
-    case "print": S.printing=true; S.printFor=null; S.scrollTop=true; render(); break;
+    case "print": S.printing=true; S.printKind="sched"; S.printFor=null; S.scrollTop=true; render(); break;
     case "print-for": S.printFor=v||null; S.scrollTop=true; render(); break;
-    case "print-close": S.printing=false; render(); break;
+    case "print-close": S.printing=false; S.printKind="sched"; render(); break;
+    /* 配置表の印刷 */
+    case "print-matrix": S.printing=true; S.printKind="matrix"; S.scrollTop=true; render(); break;
+    case "mx-orient": S.mxOrient=(v==="landscape"?"landscape":"portrait"); S.scrollTop=true; render(); break;
+    case "mx-avail": S.mxAvail=(v!=="0"); S.scrollTop=true; render(); break;
+    case "mx-empty": S.mxEmpty=(v!=="0"); S.scrollTop=true; render(); break;
     case "print-go": doPrint(); break;
   }
 });
