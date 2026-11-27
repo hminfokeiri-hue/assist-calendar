@@ -352,7 +352,7 @@ h1,h2,h3{margin:0; font-weight:800; letter-spacing:.02em}
 /* 配置表（出面表） */
 .gwrap{overflow:auto; -webkit-overflow-scrolling:touch; background:var(--card); border:1px solid var(--line);
   border-radius:12px; max-height:74vh}
-.gtable{border-collapse:separate; border-spacing:0; font-size:11px;
+.gtable{border-collapse:separate; border-spacing:0; font-size:11px; width:100%; table-layout:fixed;
   -webkit-user-select:none; -moz-user-select:none; -ms-user-select:none; user-select:none;
   -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent}
 .gtable th,.gtable td{border-right:1px solid #EDF0F1; border-bottom:1px solid #EDF0F1; background:var(--card)}
@@ -361,7 +361,8 @@ h1,h2,h3{margin:0; font-weight:800; letter-spacing:.02em}
 .gs{position:sticky; left:36px; z-index:2; width:116px; min-width:116px; text-align:left; padding:5px 7px;
   border-right:2px solid var(--line)}
 .gtable thead .gd,.gtable thead .gs{z-index:5}
-.gm{width:30px; min-width:30px; text-align:center; padding:0}
+.gm{width:auto; min-width:24px; text-align:center; padding:0; overflow:hidden}
+.main.wide{max-width:none; padding-left:8px; padding-right:8px}
 .gtable thead .gm{height:88px; vertical-align:bottom; padding-bottom:5px}
 .gm-n{writing-mode:vertical-rl; text-orientation:mixed; font-size:10px; font-weight:800; white-space:nowrap;
   display:inline-block; max-height:78px; overflow:hidden}
@@ -1339,7 +1340,7 @@ function viewApp(){
     : [["home","出欠カレンダー"],["list","予定リスト"]].concat(canSeeAnnual()?[["annual","年間予定"]]:[]);
   h+='<nav class="tabs">'+tabs.map(function(t){
     return '<button class="tab'+(S.tab===t[0]?" on":"")+'" data-act="tab" data-v="'+t[0]+'">'+t[1]+'</button>';
-  }).join("")+'</nav><main class="main">';
+  }).join("")+'</nav><main class="main'+((S.tab==="grid"&&adm)?" wide":"")+'">';
 
   if(S.tab==="home") h+=viewHome();
   else if(S.tab==="list"||S.tab==="calendar") h+=viewList();
@@ -1569,7 +1570,7 @@ function viewGrid(){
 
   var h=monthBar('<span id="gshort">'+gridShort()+'</span>');
   h+='<button class="pdf-btn" data-act="print-matrix">配置表を印刷する（PDF）</button>';
-  h+='<div class="gwrap" data-keep-scroll="grid"><table class="gtable"><thead><tr>'+
+  h+='<div class="gwrap" data-keep-scroll="grid"><table class="gtable" style="min-width:'+(152+ms.length*24)+'px"><thead><tr>'+
       '<th class="gd">日</th><th class="gs">現場・時間・人数</th>'+
       ms.map(function(m){ return '<th class="gm"><span class="gm-n">'+esc(m.name)+'</span></th>'; }).join("")+
     '</tr></thead><tbody id="gbody">';
@@ -1582,7 +1583,7 @@ function viewGrid(){
      'うすい ○ × は、ご本人が入れた「その日ぜんぶの出欠」です（うす緑＝出られる、うす赤＝出られない）。<br>'+
      'オレンジのわくは、出られないと言っている方を配置しているところです。<br>'+
      '日付や現場名をおすと、その日の内容をくわしく直せます。'+
-     '協力者名は上に、日付と現場名は左に固定しているので、横にスクロールすると全員ぶん見られます。</p>'+
+     '協力者名は上に、日付と現場名は左に固定しているので、入りきらないときだけ、横にスクロールできます。</p>'+
      '<div class="glegend">'+
        '<span><i class="gk on">○</i>配置</span>'+
        '<span><i class="gk x">×</i>この現場は入らない</span>'+
