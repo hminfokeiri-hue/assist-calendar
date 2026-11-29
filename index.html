@@ -685,6 +685,12 @@ h1,h2,h3{margin:0; font-weight:800; letter-spacing:.02em}
 .lc-x{color:#999}
 .lc-hol{color:#B3352C; font-size:10px; font-weight:800; margin-right:10px}
 .ls-remark{border:1px solid #666; border-top:none; min-height:44px; padding:4px 8px; font-size:11px; color:#333}
+.ls-remark b{display:block}
+.ls-remark-text{white-space:pre-wrap; word-break:break-all; font-size:12px; line-height:1.55; margin-top:2px}
+.ls-ta{display:block; width:100%; box-sizing:border-box; margin:3px 0 0; padding:5px 7px; min-height:56px; resize:none; overflow:hidden;
+  border:none; outline:none; border-radius:4px; background:#FFFCEB; color:#222; font-family:inherit; font-size:16px; line-height:1.55}
+.ls-ta:focus{background:#FFF6CC; box-shadow:inset 0 0 0 2px #F3B21B}
+.ls-ta::placeholder{color:#A9A184}
 .lsheet .pfoot{margin-top:8px}
 
 @media print{
@@ -693,6 +699,8 @@ h1,h2,h3{margin:0; font-weight:800; letter-spacing:.02em}
   #app>*{display:none !important}
   #app>.pv{display:block !important; position:static; background:#fff; overflow:visible}
   .pv-bar,.pv-note,.pv-pick,.pchips{display:none !important}
+  .ls-ta{background:transparent !important; box-shadow:none !important; font-size:12px}
+  .ls-ta::placeholder{color:transparent}
   .sheetp{margin:0; padding:0; box-shadow:none; border-radius:0; break-inside:avoid}
   .pbreak{break-after:page; page-break-after:always; height:0}
   .pcell{min-height:96px}
@@ -965,8 +973,8 @@ function isViewer(){ return !!(S.session&&S.session.role==="viewer"); }
 var VIEW_OK=["noop","logout","refresh","tab","cal-rich","mates","pnames","print-layout","find-clear",
   "mpick","pick-y","pick-m","mon","day","site","member-view","cfil","mday","mmon","mprint",
   "hist-load","hist-close","hist-day","close","close-bg","fy","print","print-for","print-close","print-go",
-  "print-matrix","mx-orient","mx-avail","mx-empty"];
-var VIEW_FIELDS=["findQ","siteQuery","annMonth","siteGroup"];
+  "print-matrix","mx-orient","mx-avail","mx-empty","pnote-copy","pnote-clear"];
+var VIEW_FIELDS=["findQ","siteQuery","annMonth","siteGroup","pnote"];
 function lockView(root){
   root.querySelectorAll("[data-act]").forEach(function(b){
     if(VIEW_OK.indexOf(b.getAttribute("data-act"))>=0) return;
@@ -1299,6 +1307,11 @@ function render(){
       }catch(e){}
     }
   }
+  /* 備考の枠：書いてある量に高さを合わせる */
+  try{
+    var pts=document.querySelectorAll("textarea.ls-ta");
+    for(var pi=0; pi<pts.length; pi++) pnoteFit(pts[pi]);
+  }catch(e){}
 }
 
 function viewLogin(){
@@ -3953,8 +3966,8 @@ function mateNames(j, forMember){
 }
 
 /* 印刷の1枚：えらんだ形（カレンダー型／縦型リスト）で切り替える */
-function printSheet(forMember){
-  return S.printLayout==="list" ? printSheetList(forMember) : printSheetGrid(forMember);
+function printSheet(forMember, edit){
+  return S.printLayout==="list" ? printSheetList(forMember, edit) : printSheetGrid(forMember);
 }
 
 /* ============ カレンダー型（大阪府警 定期清掃予定表に合わせたデザイン） ============ */
@@ -4016,8 +4029,60 @@ function printSheetGrid(forMember){
       ' '+pad(now.getHours())+':'+pad(now.getMinutes())+'　株式会社ホームメンテナンス</div></div></div>';
 }
 
+/* ============ 印刷の前に書く「備考」（縦型リストの用紙の下） ============
+   ・プレビューの備考の枠をタップして、そのまま書ける。書いた内容は「PDF／印刷」の用紙にも入る。
+   ・月と用紙（全員ぶん／協力者ごと）ごとに、この端末（ブラウザ）にだけ控える。サーバーには送らない。
+   ・1年より古い分は、自動で消す。 */
+var PNOTE_LS="ac-pnotes";
+function pnotes(){
+  if(!S.pnotes){
+    var o={};
+    try{ o=JSON.parse(localStorage.getItem(PNOTE_LS)||"{}")||{}; }catch(e){ o={}; }
+    if(!o || typeof o!=="object") o={};
+    var cut=addMonths(S.ym,-12);
+    Object.keys(o).forEach(function(k){ if(k.slice(0,7)<cut) delete o[k]; });
+    S.pnotes=o;
+  }
+  return S.pnotes;
+}
+function pnoteKey(forMember){ return S.ym+"|"+(forMember||"all"); }
+function pnoteGet(forMember){ return String(pnotes()[pnoteKey(forMember)]||""); }
+function pnoteSet(key, val){
+  var o=pnotes(), v=String(val==null?"":val);
+  if(v.replace(/[\s　]+/g,"")==="") delete o[key]; else o[key]=v;
+  try{ localStorage.setItem(PNOTE_LS, JSON.stringify(o)); }catch(e){}
+}
+/* 書いた量に合わせて、枠の高さを広げる */
+function pnoteFit(ta){
+  try{ ta.style.height="auto"; ta.style.height=Math.max(56, ta.scrollHeight+2)+"px"; }catch(e){}
+}
+/* 用紙の下の備考の枠。edit=true（プレビュー）のときだけ書ける。印刷用は文字だけ */
+function pnoteBox(forMember, edit){
+  var note=pnoteGet(forMember);
+  if(edit){
+    return '<div class="ls-remark ls-edit"><b>備考</b>'+
+      '<textarea class="ls-ta" data-field="pnote" data-id="'+esc(pnoteKey(forMember))+'" rows="3" '+
+        'placeholder="ここをタップして、備考を入力できます（印刷の前に書けます）">\n'+esc(note)+'</textarea></div>';
+  }
+  return '<div class="ls-remark"><b>備考</b>'+
+    (note.trim()?'<div class="ls-remark-text">'+esc(note)+'</div>':'<span class="ls-remark-line"></span>')+'</div>';
+}
+/* プレビュー上部の案内と、備考の便利ボタン */
+function pnoteTools(each){
+  if(S.printLayout!=="list"){
+    return '<p class="pv-hint">備考は「縦型リスト」の用紙の下に、タップして書けます。</p>';
+  }
+  return '<p class="pv-hint">用紙の下の「備考」の枠をタップすると、そのまま入力できます。書いた内容は、この端末に残ります。'+
+    '長くなると、用紙1枚に入りきらないことがあります。</p>'+
+    (each ? '<div class="pchips pv-lbl"><span class="pv-tag">備考</span>'+
+      '<button class="pchip" data-act="pnote-copy">1人目の備考を全員にコピー</button>'+
+      '<button class="pchip" data-act="pnote-clear">この月の備考をぜんぶけす</button></div>'
+      : '<div class="pchips pv-lbl"><span class="pv-tag">備考</span>'+
+      '<button class="pchip" data-act="pnote-clear">この月の備考をぜんぶけす</button></div>');
+}
+
 /* ============ 縦型リスト（ティエムメンテナンス日程表に合わせたデザイン） ============ */
-function printSheetList(forMember){
+function printSheetList(forMember, edit){
   var p=S.ym.split("-").map(Number);
   var year=p[0], mon=p[1], total=daysInMonth(S.ym);
   var withNames = (S.printNames!==false);
@@ -4056,7 +4121,7 @@ function printSheetList(forMember){
     '<table class="ltable"><colgroup><col class="c-d"><col class="c-w"><col class="c-c"></colgroup>'+
       '<thead><tr><th>日付</th><th>曜</th><th>作業内容（施設名・開始時間'+(withNames?'・担当者':'')+'）</th></tr></thead>'+
       '<tbody>'+rows+'</tbody></table>'+
-    '<div class="ls-remark"><b>備考</b><span class="ls-remark-line"></span></div>'+
+    pnoteBox(forMember, edit)+
     '<div class="pfoot">出力：'+now.getFullYear()+'/'+pad(now.getMonth()+1)+'/'+pad(now.getDate())+
       ' '+pad(now.getHours())+':'+pad(now.getMinutes())+'　株式会社ホームメンテナンス</div></div>';
 }
@@ -4303,7 +4368,8 @@ function printCss(){
 ".lc-x{color:#999}",
 ".lc-hol{color:#B3352C;font-size:10px;font-weight:800;margin-right:10px}",
 ".ls-remark{border:1px solid #666;border-top:none;min-height:44px;padding:4px 8px;font-size:11px;color:#333}",
-".ls-remark b{font-size:11px} .ls-remark-line{display:block}",
+".ls-remark b{font-size:11px;display:block} .ls-remark-line{display:block}",
+".ls-remark-text{white-space:pre-wrap;word-break:break-all;font-size:12px;line-height:1.55;margin-top:2px}",
 
 ".pbreak{height:0}",
 "@page{size:A4 "+orient+";margin:8mm}",
@@ -4322,16 +4388,16 @@ function printCss(){
 }
 
 /* 印刷する用紙ぜんぶ */
-function printSheetsHtml(){
+function printSheetsHtml(edit){
   if(S.printKind==="matrix") return printSheetMatrix();
   var adm=isAdmin(), me=meId(), sel=S.printFor;
-  if(!adm) return printSheet(me);
+  if(!adm) return printSheet(me, edit);
   if(sel==="each"){
     var list=(S.config.members||[]).filter(function(m){return m.active!==false;});
     if(!list.length) return '<div class="sheetp"><p>協力者が登録されていません。</p></div>';
-    return list.map(function(m){ return printSheet(m.id); }).join('<div class="pbreak"></div>');
+    return list.map(function(m){ return printSheet(m.id, edit); }).join('<div class="pbreak"></div>');
   }
-  return printSheet(sel||null);
+  return printSheet(sel||null, edit);
 }
 function printTitle(){
   var p=S.ym.split("-");
@@ -4372,7 +4438,7 @@ function viewPrint(){
   var adm=isAdmin();
   var sel=S.printFor;
   var list=(S.printLayout==="list");
-  var sheets=printSheetsHtml();
+  var sheets=printSheetsHtml(true);
 
   /* ① 形をえらぶ：カレンダー型／縦型リスト（両方に共通） */
   var layoutRow='<div class="pchips pv-lbl"><span class="pv-tag">形</span>'+
@@ -4397,11 +4463,13 @@ function viewPrint(){
     picker='<div class="pv-pick">'+
       '<div class="pchips">'+chips+'</div>'+
       layoutRow+nameRow+
-      '<p class="pv-hint">「対象」だれのぶんを、「形」どのデザインで、「中身」どこまで出すかをえらべます。横にスライドすると全部えらべます。</p></div>';
+      '<p class="pv-hint">「対象」だれのぶんを、「形」どのデザインで、「中身」どこまで出すかをえらべます。横にスライドすると全部えらべます。</p>'+
+      pnoteTools(sel==="each")+'</div>';
   }else{
     picker='<div class="pv-pick">'+
       layoutRow+nameRow+
-      '<p class="pv-hint">「形」カレンダー型か縦型リストか、「中身」場所だけか担当者も入れるかをえらべます。</p></div>';
+      '<p class="pv-hint">「形」カレンダー型か縦型リストか、「中身」場所だけか担当者も入れるかをえらべます。</p>'+
+      pnoteTools(false)+'</div>';
   }
 
   var note = (adm && sel==="each")
@@ -4410,7 +4478,7 @@ function viewPrint(){
       "別の画面がひらかないときは、ブラウザのポップアップの設定をご確認ください。"+
       (list?"　縦型リストは、たて向きの用紙で出ます。":"");
 
-  return '<div class="pv"><div class="pv-bar">'+
+  return '<div class="pv" data-keep-scroll="pv"><div class="pv-bar">'+
       '<button data-act="print-close">とじる</button>'+
       '<button class="go" data-act="print-go">PDF／印刷</button></div>'+
     picker+
@@ -4865,6 +4933,20 @@ document.addEventListener("click", async function(ev){
     case "mx-avail": S.mxAvail=(v!=="0"); S.scrollTop=true; render(); break;
     case "mx-empty": S.mxEmpty=(v!=="0"); S.scrollTop=true; render(); break;
     case "print-go": doPrint(); break;
+    /* 備考：1人目の備考を全員にコピー／この月の備考をぜんぶけす */
+    case "pnote-copy": {
+      var pl=(S.config.members||[]).filter(function(m){return m.active!==false;});
+      var src=pl.length ? pnoteGet(pl[0].id) : "";
+      if(!src.trim()){ flash("1人目の備考が空です。先に1人目の枠に書いてください"); break; }
+      pl.forEach(function(m){ pnoteSet(pnoteKey(m.id), src); });
+      flash("1人目の備考を全員にコピーしました"); render(); break;
+    }
+    case "pnote-clear": {
+      var po=pnotes(), pp=S.ym+"|";
+      Object.keys(po).forEach(function(k){ if(k.indexOf(pp)===0) delete po[k]; });
+      pnoteSet(pp+"all","");   /* 控えの保存だけ走らせる */
+      flash("この月の備考をけしました"); render(); break;
+    }
   }
 });
 
@@ -4881,6 +4963,7 @@ document.addEventListener("input", function(ev){
   if(f==="loginId"){ S.loginId=val; S.loginErr=""; }
   else if(f==="memberPin"){ S.memberPin=val; S.loginErr=""; }
   else if(f==="newService") S.newService=val;
+  else if(f==="pnote"){ pnoteSet(ev.target.getAttribute("data-id"), val); pnoteFit(ev.target); }
   else if(f.indexOf("ct-")===0){ if(S.ctEdit){ S.ctEdit[f.slice(3)]=val; S.ctErr=""; } }
   else if(f.indexOf("fx-")===0 && S.fx){
     var fmap={"fx-name":"name","fx-line":"line","fx-doc":"doc","fx-copies":"copies","fx-pages":"pages",
