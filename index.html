@@ -804,6 +804,17 @@ h1,h2,h3{margin:0; font-weight:800; letter-spacing:.02em}
 .fx-stampbox img{display:block; width:96px; height:auto}
 .fx-sndrow{align-items:flex-start}
 .sw[disabled]{opacity:.4}
+/* 封筒（長形3号） */
+.f select{padding:12px; border:2px solid var(--line); border-radius:10px; background:var(--card); width:100%}
+.pv-bar button.on-guide{background:#E2492F; color:#fff}
+.evp{display:flex; gap:14px; align-items:flex-start; max-width:760px; margin:12px auto; width:calc(100% - 24px);
+  background:var(--card); border-radius:12px; padding:12px 14px}
+.evp-form{flex:1; min-width:0}
+.evp-form .f{margin-top:8px}
+.evp-no{font-weight:800; font-size:13.5px}
+.evp-pv{flex:0 0 auto}
+.evp-zoom{zoom:.5; box-shadow:0 2px 10px rgba(0,0,0,.18)}
+@media (max-width:560px){ .evp{flex-direction:column; align-items:stretch} .evp-pv{align-self:center} }
 </style>
 </head>
 <body>
@@ -938,7 +949,7 @@ var S={
   newMember:"", siteQuery:"", siteGroup:"all", annMonth:0, printing:false,
   fyConfirm:false, scrollTop:false, loginId:"", memberPin:"", availDraft:{}, err:null,
   imp:null, impBusy:false, impMsg:"", calRich:true, showMates:true, printNames:true, printLayout:"grid", printKind:"sched", mxOrient:null, mxAvail:true, mxEmpty:true, hist:null, findQ:"", mpick:false, pickYear:null, printFor:null, viewMember:null, addOpen:false, addName:"", addId:"", addPin:"", addAdminPin:"", addErr:"", addBusy:false, addDone:null, addingMember:false, pinEdit:null, pinNew:"", pinAdmin:"", pinErr:"", pinBusy:false, pinShow:false, siteEdit:null, seErr:"", seBusy:false, seConfirm:false, cFilter:"active", sortMode:false, delMember:null, delBusy:false, delErr:"", teamNote:"",
-  contacts:{}, ctEdit:null, ctErr:"", ctBusy:false, cti:null, ctiBusy:false, ctiMsg:"", fax:null, fx:null, faxCfg:{}
+  contacts:{}, ctEdit:null, ctErr:"", ctBusy:false, cti:null, ctiBusy:false, ctiMsg:"", fax:null, fx:null, faxCfg:{}, ev:null, envP:null
 };
 var _lastTab=null;
 var NAMES={};   /* 現場に記録された担当者名（協力者は名簿を読めないため） */
@@ -1031,7 +1042,7 @@ onAuthStateChanged(auth, async function(user){
     S.session=null; S.authed=false; S.booting=false; S.loginBusy=false;
     S.config={members:[],sites:[],services:[],showAnnualToMembers:true,memberOrder:[]};
     S.annualByFy={}; S.month=emptyMonth(); NAMES={};
-    S.contacts={}; S.ctEdit=null; S.cti=null; S.fx=null; S.fax=null; S.faxCfg={};
+    S.contacts={}; S.ctEdit=null; S.cti=null; S.fx=null; S.fax=null; S.faxCfg={}; S.ev=null; S.envP=null;
     render(); return;
   }
   try{
@@ -1349,7 +1360,7 @@ function viewApp(){
   var tabs = isViewer()
     ? [["list","予定"],["grid","配置表"],["annual","年間予定"],["sites","契約先"]]
     : adm
-    ? [["list","予定"],["grid","配置表"],["annual","年間予定"],["sites","契約先"],["fax","FAX送付状"],["import","取込"],["team","メンバー"]]
+    ? [["list","予定"],["grid","配置表"],["annual","年間予定"],["sites","契約先"],["fax","FAX送付状"],["env","封筒"],["import","取込"],["team","メンバー"]]
     : [["home","出欠カレンダー"],["list","予定リスト"]].concat(canSeeAnnual()?[["annual","年間予定"]]:[]);
   h+='<nav class="tabs">'+tabs.map(function(t){
     return '<button class="tab'+(S.tab===t[0]?" on":"")+'" data-act="tab" data-v="'+t[0]+'">'+t[1]+'</button>';
@@ -1362,6 +1373,7 @@ function viewApp(){
   else if(S.tab==="annual") h+=viewAnnual();
   else if(S.tab==="sites") h+=(adm?viewSites():viewList());
   else if(S.tab==="fax") h+=((adm && !isViewer())?viewFaxTab():viewList());
+  else if(S.tab==="env") h+=((adm && !isViewer())?viewEnvTab():viewList());
   else if(S.tab==="team") h+=(adm?viewTeam():viewList());
   else h+=(adm?viewList():viewHome());
   h+='</main>';
@@ -1375,6 +1387,7 @@ function viewApp(){
   if(S.viewMember) h+=memberSheet();
   if(S.printing) h+=viewPrint();
   if(S.fax) h+=viewFax();
+  if(S.envP && isAdmin() && !isViewer()) h+=viewEnvP();
   if(S.toast) h+='<div class="toast">'+esc(S.toast)+'</div>';
   return h;
 }
@@ -2346,7 +2359,8 @@ function contactBlock(s){
       ctRow("メモ", esc(c.note))+
     '</dl>'+
     (c.updatedAt?'<p class="hint">最終更新：'+esc(jpDateTime(c.updatedAt))+'</p>':'')+
-    (isViewer()?'':'<button class="se-edit" style="margin:10px 0 0" data-act="fx-go-site" data-id="'+s.id+'">この施設のFAX送付状を作る</button>');
+    (isViewer()?'':'<button class="se-edit" style="margin:10px 0 0" data-act="fx-go-site" data-id="'+s.id+'">この施設のFAX送付状を作る</button>'+
+     '<button class="se-edit" style="margin:8px 0 0" data-act="ev-go-site" data-id="'+s.id+'">この施設の封筒（長形3号）を印刷する</button>');
   }
   h+='<p class="hint">この連絡先は管理者の画面にだけ出ます。協力会社さんには見えません。</p>';
   return h+'</section>';
@@ -3068,6 +3082,337 @@ async function fxStampLoad(file){
   if(out.indexOf("data:image/webp")!==0) out=cv.toDataURL("image/png");
   if(out.length>800000) throw new Error("画像が大きすぎます。もう少し小さい画像でおためしください");
   return out;
+}
+
+/* ============================================================
+   封筒（長形3号・たて書き）
+   ・「封筒」タブで作る。予定（期間をえらぶ）からか、契約先からえらぶ
+   ・宛名・部署と担当者・〒・住所は、契約先の連絡先から入る（印刷の前に1枚ずつ直せる）
+   ・位置は会社の長3封筒（〒の赤枠・点線2本・左下に社名入り）に合わせてある。
+     〒の枠は日本郵便の定め（枠まで上端から12mm・右端から8mm）と、実物の写真で測った間隔
+   ・プリンターのずれは「位置合わせ」で mm 単位に直せる（config/contacts の fax.env に保存。
+     連絡先と同じく、管理者と社長用しか読めない場所）
+   ============================================================ */
+var ENV={
+  zipX:[52.6,45.6,38.6,31.1,24.3,17.5,10.7],   /* 右端から、〒の各枠のまん中まで（mm） */
+  zipW:[5.7,5.7,5.7,5.4,5.4,5.4,5.4],
+  zipY:16.0, zipH:8.0,                          /* 上端から枠のまん中まで・枠の高さ（mm） */
+  /* たての行：x＝右端から行のまん中まで、top〜bottom＝書ける範囲（上端から）、pt＝文字の大きさ */
+  addr1:{x:16, top:28, bottom:150, pt:14},
+  addr1only:{x:19, top:28, bottom:150, pt:14},
+  addr2:{x:24, top:40, bottom:150, pt:14},
+  atena:{x:43, top:40, bottom:150, pt:20},
+  dept:{x:63, top:62, bottom:150, pt:16},
+  /* 封筒にもともと印刷してあるもの（試し刷りと画面の見本だけに描く） */
+  lineR:31, lineL:55, lineTop:22, lineBottom:150,
+  coBox:{left:7, right:47, top:151, bottom:228}
+};
+var ENV_NUMS=[["kan10","漢数字（三十・十二）"],["kan","漢数字（三〇・一二）"],["zen","数字のまま（３０）"]];
+
+var ENV_CSS=[
+".env{position:relative;width:120mm;height:235mm;overflow:hidden;background:#fff;color:#000;box-sizing:border-box;",
+"  font-family:'ＭＳ ゴシック','MS Gothic','游ゴシック','Yu Gothic','Hiragino Kaku Gothic ProN','Noto Sans JP',sans-serif;",
+"  -webkit-print-color-adjust:exact;print-color-adjust:exact}",
+".env.sample{background:#E4F0CC}",
+".env-in{position:absolute;left:0;top:0;width:120mm;height:235mm}",
+".env-v{position:absolute;writing-mode:vertical-rl;-webkit-writing-mode:vertical-rl;text-orientation:mixed;",
+"  line-height:1;white-space:nowrap;width:1em;margin-right:-.5em}",
+".env-z{position:absolute;display:flex;align-items:center;justify-content:center;font-size:20pt;line-height:1}",
+".env-gz{position:absolute;border:.35mm solid #E2492F;box-sizing:border-box}",
+".env-gl{position:absolute;width:0;border-left:.25mm dashed #777}",
+".env-gb{position:absolute;border:.35mm solid #2B4C8C;border-radius:3mm;box-sizing:border-box;color:#2B4C8C;",
+"  font-size:9pt;display:flex;align-items:center;justify-content:center;writing-mode:vertical-rl;-webkit-writing-mode:vertical-rl}",
+".env-ge{position:absolute;left:0;top:0;width:120mm;height:235mm;box-sizing:border-box;border:.3mm solid #999}"
+].join("\n");
+(function(){ try{ var st=document.createElement("style"); st.textContent=ENV_CSS; document.head.appendChild(st); }catch(e){} })();
+
+/* ---- 保存してある位置合わせ ---- */
+function envCfg(){ return faxCfg().env||{}; }
+function envNumMode(){ var m=envCfg().num; return (m==="kan"||m==="zen") ? m : "kan10"; }
+function envOpts(){ var c=envCfg(); return {dx:Number(c.dx)||0, dy:Number(c.dy)||0, num:envNumMode()}; }
+
+/* ---- たて書き用の文字にする ----
+   ・数字は漢数字に（えらべる）。「３－４－１１」の「－」は、たて書きで縦棒になる「ー」に
+   ・半角の英字・記号・空白は全角に（たて書きで横に寝ないように） */
+var KANJI_D="〇一二三四五六七八九";
+function envNum(d, mode){
+  if(mode==="zen") return d.replace(/\d/g, function(x){ return String.fromCharCode(0xFF10+Number(x)); });
+  var n=Number(d);
+  if(mode==="kan10" && d.length<=2 && n>0 && d.charAt(0)!=="0"){
+    if(n<10) return KANJI_D.charAt(n);
+    var t=Math.floor(n/10), o=n%10;
+    return (t>1?KANJI_D.charAt(t):"")+"十"+(o?KANJI_D.charAt(o):"");
+  }
+  return d.replace(/\d/g, function(x){ return KANJI_D.charAt(Number(x)); });
+}
+function envVert(s, mode){
+  var t=String(s||"").normalize("NFKC").replace(/\s+/g," ").trim();
+  if(!t) return "";
+  t=t.replace(/(\d)\s*[-‐‑‒–—―−ー]\s*(?=\d)/g, "$1ー");
+  t=t.replace(/\d+/g, function(d){ return envNum(d, mode); });
+  t=t.replace(/[-‐‑‒–—―−]/g, "ー");
+  return t.replace(/[!-~]/g, function(c){ return String.fromCharCode(c.charCodeAt(0)+0xFEE0); }).replace(/ /g,"　");
+}
+function envCol(txt, c){
+  if(!txt) return "";
+  var n=Array.from(txt).length;
+  var pt=Math.min(c.pt, (c.bottom-c.top)/n/0.3528);
+  return '<div class="env-v" style="right:'+c.x+'mm;top:'+c.top+'mm;font-size:'+pt.toFixed(2)+'pt">'+esc(txt)+'</div>';
+}
+
+/* ---- 1枚ぶんの中身（f＝{zip,a1,a2,atena,dept}） ----
+   o.guide：封筒にもともと印刷してある枠や点線も描く（試し刷り・画面の見本） */
+function envInner(f, o){
+  var h="";
+  if(o.guide){
+    h+='<div class="env-ge"></div>';
+    h+=ENV.zipX.map(function(x,i){
+      return '<div class="env-gz" style="right:'+(x-ENV.zipW[i]/2).toFixed(2)+'mm;top:'+(ENV.zipY-ENV.zipH/2).toFixed(2)+'mm;'+
+        'width:'+ENV.zipW[i]+'mm;height:'+ENV.zipH+'mm"></div>';
+    }).join("");
+    [ENV.lineR, ENV.lineL].forEach(function(x){
+      h+='<div class="env-gl" style="right:'+x+'mm;top:'+ENV.lineTop+'mm;height:'+(ENV.lineBottom-ENV.lineTop)+'mm"></div>';
+    });
+    var b=ENV.coBox;
+    h+='<div class="env-gb" style="left:'+b.left+'mm;top:'+b.top+'mm;width:'+(b.right-b.left)+'mm;height:'+(b.bottom-b.top)+'mm">'+
+      '株式会社ホームメンテナンス</div>';
+  }
+  var z=String(f.zip||"").normalize("NFKC").replace(/\D/g,"");
+  if(z.length===7){
+    h+=ENV.zipX.map(function(x,i){
+      return '<div class="env-z" style="right:'+(x-ENV.zipW[i]/2).toFixed(2)+'mm;top:'+(ENV.zipY-ENV.zipH/2).toFixed(2)+'mm;'+
+        'width:'+ENV.zipW[i]+'mm;height:'+ENV.zipH+'mm">'+z.charAt(i)+'</div>';
+    }).join("");
+  }
+  var a1=envVert(f.a1, o.num), a2=envVert(f.a2, o.num);
+  h+=envCol(a1, a2?ENV.addr1:ENV.addr1only)+envCol(a2, ENV.addr2)+
+     envCol(envVert(f.atena, o.num), ENV.atena)+envCol(envVert(f.dept, o.num), ENV.dept);
+  return '<div class="env-in" style="transform:translate('+(Number(o.dx)||0)+'mm,'+(Number(o.dy)||0)+'mm)">'+h+'</div>';
+}
+function envPage(f, o, cls){ return '<div class="env'+(cls?" "+cls:"")+'">'+envInner(f, o)+'</div>'; }
+
+/* 連絡先から1枚ぶんの中身を作る。住所に空白があれば、そこで2行に分ける（ビル名などを2行目に） */
+function envFields(sid){
+  var site=siteById(sid)||{name:""}, c=contactOf(sid)||{};
+  var adr=String(c.address||"").replace(/\s+/g," ").trim(), a1=adr, a2="";
+  var m=adr.match(/^(\S+)\s+(.+)$/);
+  if(m){ a1=m[1]; a2=m[2]; }
+  return {zip:String(c.zip||""), a1:a1, a2:a2, atena:faxAtena(site, c), dept:String(c.dept||"")};
+}
+function envHasAddr(sid){ var c=contactOf(sid)||{}; return !!(String(c.zip||"").trim() && String(c.address||"").trim()); }
+
+/* ---- 封筒タブの状態 ---- */
+function evEnsure(){
+  if(S.ev) return;
+  S.ev={src:"sched", d1:1, d2:31, sel:{}, only:false, q:"", setOpen:false, dx:null, dy:null, num:null};
+}
+function evRange(){
+  var p=S.ym.split("-"), last=new Date(Number(p[0]), Number(p[1]), 0).getDate();
+  var a=Math.max(1, Math.min(last, Number(S.ev.d1)||1)), b=Math.max(1, Math.min(last, Number(S.ev.d2)||last));
+  if(b<a){ var t=a; a=b; b=t; }
+  return {from:S.ym+"-"+pad(a), to:S.ym+"-"+pad(b), a:a, b:b, last:last};
+}
+/* えらんだ期間の現場を、施設ごとに1枚にまとめる */
+function evSchedGroups(){
+  var R=evRange(), by={}, miss={};
+  Object.keys(S.month.jobs||{}).sort().forEach(function(d){
+    if(d<R.from || d>R.to) return;
+    (S.month.jobs[d]||[]).forEach(function(j){
+      var sid=siteIdForJob(j.site);
+      if(!sid){ miss[j.site]=1; return; }
+      (by[sid]=by[sid]||[]).push(j);
+    });
+  });
+  var out=Object.keys(by).map(function(sid){
+    var js=by[sid].sort(function(a,b){ return (a.date+tkey(a.start)).localeCompare(b.date+tkey(b.start)); });
+    return {key:sid, siteId:sid, jobs:js};
+  });
+  out.sort(function(a,b){
+    return (a.jobs[0].date+tkey(a.jobs[0].start)).localeCompare(b.jobs[0].date+tkey(b.jobs[0].start));
+  });
+  return {groups:out, miss:Object.keys(miss)};
+}
+/* 予定からえらぶときは、大阪府の施設で〒と住所が入っているものに最初からチェックを入れる */
+function evIsOn(key, sid){
+  if(Object.prototype.hasOwnProperty.call(S.ev.sel, key)) return !!S.ev.sel[key];
+  if(S.ev.src==="sched" && !S.ev.only){ var s=siteById(sid)||{}; return s.group==="府" && envHasAddr(sid); }
+  return false;
+}
+function evSiteList(){
+  var q=normName(S.ev.q||"");
+  return (S.config.sites||[]).filter(function(s){
+    if(q) return normName(s.name).indexOf(q)>=0 || normName(faxAtena(s, contactOf(s.id))).indexOf(q)>=0;
+    return envHasAddr(s.id) || S.ev.sel["site|"+s.id];
+  }).sort(function(a,b){
+    var ga=(a.group==="府"?0:1), gb=(b.group==="府"?0:1);
+    return ga!==gb ? ga-gb : String(a.name).localeCompare(String(b.name),"ja");
+  });
+}
+function evChosen(){
+  if(S.ev.src==="sched") return evSchedGroups().groups.filter(function(g){ return evIsOn(g.key, g.siteId); });
+  return (S.config.sites||[]).filter(function(s){ return !!S.ev.sel["site|"+s.id]; })
+    .map(function(s){ return {key:"site|"+s.id, siteId:s.id, jobs:[]}; });
+}
+function evGoSite(sid){
+  evEnsure();
+  S.ev.src="site"; S.ev.sel={}; S.ev.only=false; S.ev.q="";
+  S.ev.sel["site|"+sid]=true;
+  S.openDay=null; S.openSite=null; S.tab="env"; S.scrollTop=true; render();
+}
+function evRowSub(sid){
+  var c=contactOf(sid)||{};
+  if(!envHasAddr(sid)) return '<span style="color:#8A4508">〒・住所が登録されていません</span>';
+  return esc([c.dept, "〒"+String(c.zip).normalize("NFKC")+" "+c.address].filter(Boolean).join("　"));
+}
+
+/* ---- 封筒タブ ---- */
+function viewEnvTab(){
+  evEnsure();
+  var X=S.ev;
+  var h='<h2 class="secttl">封筒（長形3号）</h2>'+
+    '<p class="hint" style="margin-top:4px">会社の長3封筒（〒の赤枠と社名入り）に、たて書きで宛名を印刷します。'+
+    '宛名・部署と担当者・〒・住所は、契約先に登録した連絡先から入ります（印刷の前に1枚ずつ直せます）。</p>';
+
+  h+='<section class="blk" style="margin-top:12px"><h3>1．送り先をえらぶ</h3><div class="grp-pick" style="margin-top:10px">'+
+    '<button class="grp'+(X.src==="sched"?" on":"")+'" data-act="ev-src" data-v="sched">予定からえらぶ</button>'+
+    '<button class="grp'+(X.src==="site"?" on":"")+'" data-act="ev-src" data-v="site">契約先からえらぶ</button></div>';
+  if(X.src==="sched"){
+    var R=evRange(), G=evSchedGroups(), p=S.ym.split("-");
+    var dayOpts=function(cur){
+      var o=""; for(var d=1; d<=R.last; d++) o+='<option value="'+d+'"'+(d===cur?" selected":"")+'>'+d+'日</option>';
+      return o;
+    };
+    h+='<div style="margin-top:12px">'+monthBar("")+'</div>'+
+      '<div class="f-row" style="align-items:flex-end">'+
+        '<label class="f"><span>この日から</span><select class="ev-sel" data-field="ev-d1">'+dayOpts(R.a)+'</select></label>'+
+        '<label class="f"><span>この日まで</span><select class="ev-sel" data-field="ev-d2">'+dayOpts(R.b)+'</select></label>'+
+        '<button class="ghost" style="flex:0 0 96px;padding:12px 0;border-radius:10px;font-weight:800" data-act="ev-allmonth">1か月ぶん</button>'+
+      '</div>'+
+      '<p class="hint">'+Number(p[0])+'年'+Number(p[1])+'月'+R.a+'日〜'+R.b+'日に作業がある施設を、1施設1枚で出します。'+
+        (X.only?'えらんだ施設だけにチェックを入れています。':'大阪府の施設で〒と住所が登録されているものに、最初からチェックを入れています。')+'</p>';
+    if(!G.groups.length) h+='<p class="hint">この期間に、契約先とつながる現場はありません。</p>';
+    else h+='<div class="addbar" style="margin-top:6px"><button class="ghost" data-act="ev-all" data-v="1">ぜんぶ入れる</button>'+
+        '<button class="ghost" data-act="ev-all" data-v="0">ぜんぶ外す</button></div>'+
+      '<div class="sheetlist">'+G.groups.map(function(g){
+      var s=siteById(g.siteId)||{name:"?"}, on=evIsOn(g.key, g.siteId);
+      return '<button class="srow'+(on?" on":"")+'" data-act="ev-tog" data-v="'+esc(g.key)+'"><span class="sbox">✓</span>'+
+        '<span class="smid"><b>'+esc(faxDates(g.jobs))+'　'+esc(s.name)+'</b><small>'+evRowSub(g.siteId)+'</small></span></button>';
+    }).join("")+'</div>';
+    if(G.miss.length) h+='<p class="hint">契約先とつながらなかった現場名（封筒は出ません）：'+esc(G.miss.join("、"))+'</p>';
+  }else{
+    h+='<div class="finder" style="margin-top:12px"><input placeholder="施設名でさがす（例：浪速）" value="'+esc(X.q||"")+'" data-field="ev-q">'+
+      '<button class="fclear" data-act="ev-q-clear">✕</button></div>'+
+      '<div id="evSiteRes">'+evSiteRows(evSiteList())+'</div>';
+  }
+  h+='</section>';
+
+  var n=evChosen().length;
+  h+='<button class="pdf-btn" data-act="ev-make"'+(n?'':' disabled style="opacity:.45"')+'>封筒を作る（'+n+'枚）</button>';
+
+  /* 位置合わせ */
+  var O=envOpts();
+  var dx=(X.dx!=null?X.dx:String(O.dx)), dy=(X.dy!=null?X.dy:String(O.dy)), num=X.num||O.num;
+  h+='<section class="blk"><div class="blk-hd"><h3>位置合わせ・数字の書き方</h3>'+
+    '<button class="add" data-act="ev-set">'+(X.setOpen?"とじる":"ひらく")+'</button></div>';
+  if(X.setOpen){
+    h+='<p class="hint">はじめての時は、作る画面の「試し刷り（枠も印刷）」をオンにして1枚刷ってください。'+
+      '細い赤枠が封筒の〒の赤枠からずれていたら、そのずれをここで直します（例：右に2mmずれていたら「横」に -2）。</p>'+
+      '<div class="f-row">'+
+        '<label class="f"><span>横（右へ mm・左はマイナス）</span><input inputmode="decimal" value="'+esc(dx)+'" data-field="ev-dx"></label>'+
+        '<label class="f"><span>たて（下へ mm・上はマイナス）</span><input inputmode="decimal" value="'+esc(dy)+'" data-field="ev-dy"></label>'+
+      '</div>'+
+      '<label class="f"><span>住所の数字の書き方</span><select class="ev-sel" data-field="ev-num">'+
+        ENV_NUMS.map(function(x){ return '<option value="'+x[0]+'"'+(x[0]===num?" selected":"")+'>'+x[1]+'</option>'; }).join("")+
+      '</select></label>'+
+      '<div class="addbar" style="margin-top:10px"><button class="primary" data-act="ev-set-save">保存</button></div>'+
+      '<p class="hint">印刷の画面では、用紙サイズ「長形3号」・余白「なし」・倍率「既定（100%）」にして、'+
+      'プリンターの詳細設定で給紙を「手差しトレイ」、用紙の種類を「封筒」にしてください。</p>';
+  }
+  h+='</section>';
+  return h;
+}
+function evSiteRows(L){
+  if(!L.length) return '<p class="hint">'+(S.ev.q?'あてはまる施設がありません。':'〒と住所が登録された施設がありません。')+'</p>';
+  return '<div class="sheetlist">'+L.map(function(s){
+    var on=!!S.ev.sel["site|"+s.id];
+    return '<button class="srow'+(on?" on":"")+'" data-act="ev-tog" data-v="'+esc("site|"+s.id)+'"><span class="sbox">✓</span>'+
+      '<span class="smid"><b>'+esc(s.name)+'</b><small>'+evRowSub(s.id)+'</small></span></button>';
+  }).join("")+'</div>'+
+  (S.ev.q?'':'<p class="hint">〒と住所を登録した施設を出しています。ほかの施設は名前でさがすと出てきます。</p>');
+}
+
+/* ---- できあがりの確認（1枚ずつ直せる）と印刷 ---- */
+var EVP_FIELDS=[["atena","宛名"],["dept","部署・担当者"],["zip","郵便番号"],["a1","住所（1行目）"],["a2","住所（2行目・ビル名など）"]];
+function evMake(){
+  var gs=evChosen(); if(!gs.length) return;
+  S.envP={guide:false, items:gs.map(function(g){ return {key:g.key, siteId:g.siteId, f:envFields(g.siteId)}; })};
+  S.scrollTop=true; render();
+}
+function envPreview(i){
+  var it=S.envP.items[i], O=envOpts();
+  return envPage(it.f, {dx:0, dy:0, num:O.num, guide:true}, "sample");
+}
+function viewEnvP(){
+  var P=S.envP;
+  var h='<div class="pv"><div class="pv-bar">'+
+      '<button data-act="envp-close">もどる</button>'+
+      '<button class="'+(P.guide?"on-guide":"")+'" data-act="envp-guide">'+(P.guide?"✓ ":"")+'試し刷り（枠も印刷）</button>'+
+      '<button class="go" data-act="envp-go">印刷（'+P.items.length+'枚）</button></div>'+
+    '<div class="pv-note">左の欄を直すと、右の見本にすぐ出ます（直したところは、この画面をとじると元に戻ります）。'+
+      '緑の見本の赤枠・点線・社名の枠は封筒にもともと印刷してあるもので、ふだんは印刷しません。'+
+      '「印刷」をおすと別の画面がひらきます。用紙サイズは「長形3号」にしてください。</div>';
+  h+=P.items.map(function(it, i){
+    var miss=!(String(it.f.zip||"").trim() && String(it.f.a1||"").trim());
+    return (miss?'<p class="fxwarn">'+esc((siteById(it.siteId)||{}).name||"")+'：〒か住所が入っていません。下の欄に入れるか、施設の画面の「連絡先」で登録してください。</p>':'')+
+      '<div class="evp"><div class="evp-form">'+
+        '<div class="evp-no">'+(i+1)+'／'+P.items.length+'　'+esc((siteById(it.siteId)||{}).name||"")+'</div>'+
+        EVP_FIELDS.map(function(fd){
+          return '<label class="f"><span>'+fd[1]+'</span><input value="'+esc(it.f[fd[0]]||"")+'" data-field="evp-'+fd[0]+'" data-i="'+i+'"></label>';
+        }).join("")+
+      '</div><div class="evp-pv"><div class="evp-zoom" id="envpv-'+i+'">'+envPreview(i)+'</div></div></div>';
+  }).join("");
+  return h+'</div>';
+}
+/* 別の画面をひらいて印刷する（直した中身もそのまま使う） */
+function doEnvPrint(){
+  var P=S.envP; if(!P || !P.items.length) return;
+  var O=envOpts();
+  var pages=P.items.map(function(it){ return envPage(it.f, {dx:O.dx, dy:O.dy, num:O.num, guide:P.guide}); });
+  var css=ENV_CSS+"\n"+[
+    "*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}",
+    "html,body{margin:0;padding:0}",
+    "body{padding:14px;background:#7B8590;font-family:'Yu Gothic','Hiragino Kaku Gothic ProN',sans-serif}",
+    ".tools{max-width:520px;margin:0 auto 14px}",
+    ".tools .btns{display:flex;gap:8px}",
+    ".tools button{flex:1;padding:14px;border:none;border-radius:10px;font-size:15px;font-weight:800;cursor:pointer;background:#141E2C;color:#fff}",
+    ".tools button+button{background:#fff;color:#141E2C}",
+    ".tools p{color:#fff;font-size:12.5px;line-height:1.7;margin:10px 2px 0}",
+    ".env{margin:0 auto 14px;box-shadow:0 4px 18px rgba(0,0,0,.25)}",
+    "@page{size:120mm 235mm;margin:0}",
+    "@media print{",
+    "  body{background:#fff;padding:0}",
+    "  .tools{display:none}",
+    "  .env{margin:0;box-shadow:none;break-after:page;page-break-after:always}",
+    "  .env:last-child{break-after:auto;page-break-after:auto}",
+    "}"
+  ].join("\n");
+  var w=null;
+  try{ w=window.open("", "_blank"); }catch(e){ w=null; }
+  if(!w || !w.document){ flash("別の画面をひらけませんでした。ブラウザのポップアップの設定をご確認ください"); return; }
+  w.document.open();
+  w.document.write('<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8">'+
+    '<meta name="viewport" content="width=device-width,initial-scale=1">'+
+    '<title>封筒（長形3号） '+P.items.length+'枚</title><style>'+css+'</style></head><body>'+
+    '<div class="tools"><div class="btns"><button onclick="window.print()">印刷する</button>'+
+    '<button onclick="window.close()">とじる</button></div>'+
+    '<p>印刷の画面で、用紙サイズ「長形3号」・余白「なし」・倍率「既定（100%）」にしてください。'+
+    'プリンターの詳細設定では、給紙を「手差しトレイ」、用紙の種類を「封筒」にします。'+
+    (P.guide?'<br>いまは試し刷りなので、封筒にもともとある赤枠・点線・社名の枠も細い線で印刷します。':'')+'</p></div>'+
+    pages.join("")+'</body></html>');
+  w.document.close();
+  var go=function(){ try{ w.focus(); w.print(); }catch(e){} };
+  if(w.document.readyState==="complete") setTimeout(go, 400);
+  else w.onload=function(){ setTimeout(go, 400); };
 }
 
 /* ---------- 施設シート ---------- */
@@ -4607,6 +4952,45 @@ document.addEventListener("click", async function(ev){
       break;
     }
     case "fax-close": S.fax=null; render(); break;
+
+    /* 封筒（長形3号） */
+    case "ev-go-site": evGoSite(id); break;
+    case "ev-src": evEnsure(); S.ev.src=v; S.ev.only=false; render(); break;
+    case "ev-allmonth": evEnsure(); S.ev.d1=1; S.ev.d2=31; render(); break;
+    case "ev-all": {
+      evEnsure();
+      evSchedGroups().groups.forEach(function(g){ S.ev.sel[g.key]=(v==="1"); });
+      render(); break;
+    }
+    case "ev-tog": {
+      evEnsure();
+      var ek=String(v||"");
+      var ecur=(ek.indexOf("site|")===0) ? !!S.ev.sel[ek] : evIsOn(ek, ek);
+      S.ev.sel[ek]=!ecur; render(); break;
+    }
+    case "ev-q-clear": if(S.ev){ S.ev.q=""; render(); } break;
+    case "ev-make": evMake(); break;
+    case "ev-set": if(S.ev){ S.ev.setOpen=!S.ev.setOpen; S.ev.dx=null; S.ev.dy=null; S.ev.num=null; render(); } break;
+    case "ev-set-save": {
+      if(!S.ev) break;
+      var eo=envOpts();
+      var rd=function(x, d){
+        if(x==null) return d;
+        var t=String(x).normalize("NFKC").replace(/[−ー‐]/g,"-").trim();
+        if(t==="") return 0;
+        var n=Number(t); return isFinite(n) ? n : NaN;
+      };
+      var edx=rd(S.ev.dx, eo.dx), edy=rd(S.ev.dy, eo.dy);
+      if(!(Math.abs(edx)<=20 && Math.abs(edy)<=20)){ flash("位置は -20〜20 の数字（mm）で入れてください"); break; }
+      var enm=S.ev.num||eo.num;
+      if(await saveFaxCfg({env:{dx:edx, dy:edy, num:enm}}, "位置合わせを保存しました（横 "+edx+"mm・たて "+edy+"mm）")){
+        S.ev.dx=null; S.ev.dy=null; S.ev.num=null; render();
+      }
+      break;
+    }
+    case "envp-close": S.envP=null; render(); break;
+    case "envp-guide": if(S.envP){ S.envP.guide=!S.envP.guide; render(); } break;
+    case "envp-go": doEnvPrint(); break;
     case "fax-go": doFaxPrint(); break;
     case "cti-run": await ctiRun(); break;
     case "member-view": S.viewMember=id; render(); break;
@@ -4965,6 +5349,23 @@ document.addEventListener("input", function(ev){
   else if(f==="newService") S.newService=val;
   else if(f==="pnote"){ pnoteSet(ev.target.getAttribute("data-id"), val); pnoteFit(ev.target); }
   else if(f.indexOf("ct-")===0){ if(S.ctEdit){ S.ctEdit[f.slice(3)]=val; S.ctErr=""; } }
+  else if(f.indexOf("evp-")===0 && S.envP){
+    var ei=Number(ev.target.getAttribute("data-i")), eit=S.envP.items[ei];
+    if(eit){ eit.f[f.slice(4)]=val; patch("envpv-"+ei, envPreview(ei)); }
+  }
+  else if(f.indexOf("ev-")===0 && S.ev){
+    if(f==="ev-d1"||f==="ev-d2"){ S.ev[f.slice(3)]=Number(val); render(); }
+    else if(f==="ev-num"){ S.ev.num=val; }
+    else if(f==="ev-dx"||f==="ev-dy"){ S.ev[f.slice(3)]=val; }
+    else if(f==="ev-q"){
+      S.ev.q=val;
+      clearTimeout(window.__evq);
+      window.__evq=setTimeout(function tick(){
+        if(composing){ window.__evq=setTimeout(tick,400); return; }
+        if(!patch("evSiteRes", evSiteRows(evSiteList()))) render();
+      }, 300);
+    }
+  }
   else if(f.indexOf("fx-")===0 && S.fx){
     var fmap={"fx-name":"name","fx-line":"line","fx-doc":"doc","fx-copies":"copies","fx-pages":"pages",
               "fx-date":"sendDate","fx-q":"q","fx-stampmm":"stampMm"};
