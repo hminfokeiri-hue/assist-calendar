@@ -807,14 +807,16 @@ h1,h2,h3{margin:0; font-weight:800; letter-spacing:.02em}
 /* 封筒（長形3号） */
 .f select{padding:12px; border:2px solid var(--line); border-radius:10px; background:var(--card); width:100%}
 .pv-bar button.on-guide{background:#E2492F; color:#fff}
-.evp{display:flex; gap:14px; align-items:flex-start; max-width:760px; margin:12px auto; width:calc(100% - 24px);
+.evp{display:flex; flex-direction:column-reverse; gap:12px; max-width:760px; margin:12px auto; width:calc(100% - 24px);
   background:var(--card); border-radius:12px; padding:12px 14px}
-.evp-form{flex:1; min-width:0}
+.evp-form{min-width:0; display:grid; grid-template-columns:1fr 1fr; column-gap:10px}
 .evp-form .f{margin-top:8px}
-.evp-no{font-weight:800; font-size:13.5px}
-.evp-pv{flex:0 0 auto}
-.evp-zoom{zoom:.5; box-shadow:0 2px 10px rgba(0,0,0,.18)}
-@media (max-width:560px){ .evp{flex-direction:column; align-items:stretch} .evp-pv{align-self:center} }
+.evp-no{font-weight:800; font-size:13.5px; grid-column:1/-1}
+.evp-pv{align-self:center}
+.evp-zoom{zoom:.6; box-shadow:0 2px 10px rgba(0,0,0,.18)}
+.evp-rot{position:relative; width:235mm; height:120mm; overflow:hidden}
+.evp-rot .env{position:absolute; left:0; top:0; transform-origin:0 0; transform:translateY(120mm) rotate(-90deg)}
+@media (max-width:560px){ .evp-form{grid-template-columns:1fr} .evp-zoom{zoom:.36} }
 </style>
 </head>
 <body>
@@ -3085,7 +3087,8 @@ async function fxStampLoad(file){
 }
 
 /* ============================================================
-   封筒（長形3号・たて書き）
+   封筒（長形3号）
+   ・宛名は横書き（封筒を横にして読む向き＝社名の枠と同じ向き）。〒の数字だけ縦向き
    ・「封筒」タブで作る。予定（期間をえらぶ）からか、契約先からえらぶ
    ・宛名・部署と担当者・〒・住所は、契約先の連絡先から入る（印刷の前に1枚ずつ直せる）
    ・位置は会社の長3封筒（〒の赤枠・点線2本・左下に社名入り）に合わせてある。
@@ -3097,12 +3100,13 @@ var ENV={
   zipX:[52.6,45.6,38.6,31.1,24.3,17.5,10.7],   /* 右端から、〒の各枠のまん中まで（mm） */
   zipW:[5.7,5.7,5.7,5.4,5.4,5.4,5.4],
   zipY:16.0, zipH:8.0,                          /* 上端から枠のまん中まで・枠の高さ（mm） */
-  /* たての行：x＝右端から行のまん中まで、top〜bottom＝書ける範囲（上端から）、pt＝文字の大きさ */
-  addr1:{x:16, top:28, bottom:150, pt:14},
-  addr1only:{x:19, top:28, bottom:150, pt:14},
-  addr2:{x:24, top:40, bottom:150, pt:14},
-  atena:{x:43, top:40, bottom:150, pt:20},
-  dept:{x:63, top:62, bottom:150, pt:16},
+  /* 行の位置（用紙はたて長のまま）：x＝右端から行のまん中まで、top〜bottom＝書ける範囲（上端から）、pt＝文字の大きさ。
+     封筒を横にして読むと、x が上からの位置、top が左からの位置になる */
+  addr1:{x:15, top:36, bottom:195, pt:14},
+  addr1only:{x:17, top:36, bottom:195, pt:14},
+  addr2:{x:22, top:40, bottom:195, pt:14},
+  atena:{x:43, top:40, bottom:175, pt:20},
+  dept:{x:60, top:56, bottom:190, pt:16},
   /* 封筒にもともと印刷してあるもの（試し刷りと画面の見本だけに描く） */
   lineR:31, lineL:55, lineTop:22, lineBottom:150,
   coBox:{left:7, right:47, top:151, bottom:228}
@@ -3115,13 +3119,13 @@ var ENV_CSS=[
 "  -webkit-print-color-adjust:exact;print-color-adjust:exact}",
 ".env.sample{background:#E4F0CC}",
 ".env-in{position:absolute;left:0;top:0;width:120mm;height:235mm}",
-".env-v{position:absolute;writing-mode:vertical-rl;-webkit-writing-mode:vertical-rl;text-orientation:mixed;",
+".env-v{position:absolute;writing-mode:vertical-rl;-webkit-writing-mode:vertical-rl;text-orientation:sideways;-webkit-text-orientation:sideways;",
 "  line-height:1;white-space:nowrap;width:1em;margin-right:-.5em}",
 ".env-z{position:absolute;display:flex;align-items:center;justify-content:center;font-size:20pt;line-height:1}",
 ".env-gz{position:absolute;border:.35mm solid #E2492F;box-sizing:border-box}",
 ".env-gl{position:absolute;width:0;border-left:.25mm dashed #777}",
 ".env-gb{position:absolute;border:.35mm solid #2B4C8C;border-radius:3mm;box-sizing:border-box;color:#2B4C8C;",
-"  font-size:9pt;display:flex;align-items:center;justify-content:center;writing-mode:vertical-rl;-webkit-writing-mode:vertical-rl}",
+"  font-size:9pt;display:flex;align-items:center;justify-content:center;writing-mode:vertical-rl;-webkit-writing-mode:vertical-rl;text-orientation:sideways}",
 ".env-ge{position:absolute;left:0;top:0;width:120mm;height:235mm;box-sizing:border-box;border:.3mm solid #999}"
 ].join("\n");
 (function(){ try{ var st=document.createElement("style"); st.textContent=ENV_CSS; document.head.appendChild(st); }catch(e){} })();
@@ -3131,31 +3135,17 @@ function envCfg(){ return faxCfg().env||{}; }
 function envNumMode(){ var m=envCfg().num; return (m==="kan"||m==="zen") ? m : "kan10"; }
 function envOpts(){ var c=envCfg(); return {dx:Number(c.dx)||0, dy:Number(c.dy)||0, num:envNumMode()}; }
 
-/* ---- たて書き用の文字にする ----
-   ・数字は漢数字に（えらべる）。「３－４－１１」の「－」は、たて書きで縦棒になる「ー」に
-   ・半角の英字・記号・空白は全角に（たて書きで横に寝ないように） */
-var KANJI_D="〇一二三四五六七八九";
-function envNum(d, mode){
-  if(mode==="zen") return d.replace(/\d/g, function(x){ return String.fromCharCode(0xFF10+Number(x)); });
-  var n=Number(d);
-  if(mode==="kan10" && d.length<=2 && n>0 && d.charAt(0)!=="0"){
-    if(n<10) return KANJI_D.charAt(n);
-    var t=Math.floor(n/10), o=n%10;
-    return (t>1?KANJI_D.charAt(t):"")+"十"+(o?KANJI_D.charAt(o):"");
-  }
-  return d.replace(/\d/g, function(x){ return KANJI_D.charAt(Number(x)); });
+/* ---- 宛名の文字（横書きなので数字や「－」はそのまま。半角の空白だけ全角に） ---- */
+function envVert(s){
+  return String(s||"").replace(/[\s　]+/g," ").trim().replace(/ /g,"　");
 }
-function envVert(s, mode){
-  var t=String(s||"").normalize("NFKC").replace(/\s+/g," ").trim();
-  if(!t) return "";
-  t=t.replace(/(\d)\s*[-‐‑‒–—―−ー]\s*(?=\d)/g, "$1ー");
-  t=t.replace(/\d+/g, function(d){ return envNum(d, mode); });
-  t=t.replace(/[-‐‑‒–—―−]/g, "ー");
-  return t.replace(/[!-~]/g, function(c){ return String.fromCharCode(c.charCodeAt(0)+0xFEE0); }).replace(/ /g,"　");
+/* 文字の幅：全角＝1、半角＝0.55（横書きで寝かせて置くので、半角は細い） */
+function envLen(t){
+  return Array.from(t).reduce(function(n,ch){ return n+(/[\x20-\x7e\uff61-\uff9f]/.test(ch)?0.55:1); }, 0);
 }
 function envCol(txt, c){
   if(!txt) return "";
-  var n=Array.from(txt).length;
+  var n=envLen(txt);
   var pt=Math.min(c.pt, (c.bottom-c.top)/n/0.3528);
   return '<div class="env-v" style="right:'+c.x+'mm;top:'+c.top+'mm;font-size:'+pt.toFixed(2)+'pt">'+esc(txt)+'</div>';
 }
@@ -3184,9 +3174,9 @@ function envInner(f, o){
         'width:'+ENV.zipW[i]+'mm;height:'+ENV.zipH+'mm">'+z.charAt(i)+'</div>';
     }).join("");
   }
-  var a1=envVert(f.a1, o.num), a2=envVert(f.a2, o.num);
+  var a1=envVert(f.a1), a2=envVert(f.a2);
   h+=envCol(a1, a2?ENV.addr1:ENV.addr1only)+envCol(a2, ENV.addr2)+
-     envCol(envVert(f.atena, o.num), ENV.atena)+envCol(envVert(f.dept, o.num), ENV.dept);
+     envCol(envVert(f.atena), ENV.atena)+envCol(envVert(f.dept), ENV.dept);
   return '<div class="env-in" style="transform:translate('+(Number(o.dx)||0)+'mm,'+(Number(o.dy)||0)+'mm)">'+h+'</div>';
 }
 function envPage(f, o, cls){ return '<div class="env'+(cls?" "+cls:"")+'">'+envInner(f, o)+'</div>'; }
@@ -3270,7 +3260,7 @@ function viewEnvTab(){
   evEnsure();
   var X=S.ev;
   var h='<h2 class="secttl">封筒（長形3号）</h2>'+
-    '<p class="hint" style="margin-top:4px">会社の長3封筒（〒の赤枠と社名入り）に、たて書きで宛名を印刷します。'+
+    '<p class="hint" style="margin-top:4px">会社の長3封筒（〒の赤枠と社名入り）に宛名を印刷します。宛名は社名の枠と同じ横書き、〒の数字だけ縦向きです。'+
     '宛名・部署と担当者・〒・住所は、契約先に登録した連絡先から入ります（印刷の前に1枚ずつ直せます）。</p>';
 
   h+='<section class="blk" style="margin-top:12px"><h3>1．送り先をえらぶ</h3><div class="grp-pick" style="margin-top:10px">'+
@@ -3312,7 +3302,7 @@ function viewEnvTab(){
   /* 位置合わせ */
   var O=envOpts();
   var dx=(X.dx!=null?X.dx:String(O.dx)), dy=(X.dy!=null?X.dy:String(O.dy)), num=X.num||O.num;
-  h+='<section class="blk"><div class="blk-hd"><h3>位置合わせ・数字の書き方</h3>'+
+  h+='<section class="blk"><div class="blk-hd"><h3>位置合わせ</h3>'+
     '<button class="add" data-act="ev-set">'+(X.setOpen?"とじる":"ひらく")+'</button></div>';
   if(X.setOpen){
     h+='<p class="hint">はじめての時は、作る画面の「試し刷り（枠も印刷）」をオンにして1枚刷ってください。'+
@@ -3321,12 +3311,9 @@ function viewEnvTab(){
         '<label class="f"><span>横（右へ mm・左はマイナス）</span><input inputmode="decimal" value="'+esc(dx)+'" data-field="ev-dx"></label>'+
         '<label class="f"><span>たて（下へ mm・上はマイナス）</span><input inputmode="decimal" value="'+esc(dy)+'" data-field="ev-dy"></label>'+
       '</div>'+
-      '<label class="f"><span>住所の数字の書き方</span><select class="ev-sel" data-field="ev-num">'+
-        ENV_NUMS.map(function(x){ return '<option value="'+x[0]+'"'+(x[0]===num?" selected":"")+'>'+x[1]+'</option>'; }).join("")+
-      '</select></label>'+
       '<div class="addbar" style="margin-top:10px"><button class="primary" data-act="ev-set-save">保存</button></div>'+
       '<p class="hint">印刷の画面では、用紙サイズ「長形3号」・余白「なし」・倍率「既定（100%）」にして、'+
-      'プリンターの詳細設定で給紙を「手差しトレイ」、用紙の種類を「封筒」にしてください。</p>';
+      '向きは「縦」のまま。プリンターの詳細設定で給紙を「手差しトレイ」、用紙の種類を「封筒」にしてください。</p>';
   }
   h+='</section>';
   return h;
@@ -3349,8 +3336,9 @@ function evMake(){
   S.scrollTop=true; render();
 }
 function envPreview(i){
-  var it=S.envP.items[i], O=envOpts();
-  return envPage(it.f, {dx:0, dy:0, num:O.num, guide:true}, "sample");
+  var it=S.envP.items[i];
+  /* 画面の見本は、封筒を横にして読む向きで出す */
+  return '<div class="evp-rot">'+envPage(it.f, {dx:0, dy:0, guide:true}, "sample")+'</div>';
 }
 function viewEnvP(){
   var P=S.envP;
@@ -3358,7 +3346,7 @@ function viewEnvP(){
       '<button data-act="envp-close">もどる</button>'+
       '<button class="'+(P.guide?"on-guide":"")+'" data-act="envp-guide">'+(P.guide?"✓ ":"")+'試し刷り（枠も印刷）</button>'+
       '<button class="go" data-act="envp-go">印刷（'+P.items.length+'枚）</button></div>'+
-    '<div class="pv-note">左の欄を直すと、右の見本にすぐ出ます（直したところは、この画面をとじると元に戻ります）。'+
+    '<div class="pv-note">欄を直すと、見本にすぐ出ます（見本は封筒を横にして読む向きです。直したところは、この画面をとじると元に戻ります）。'+
       '緑の見本の赤枠・点線・社名の枠は封筒にもともと印刷してあるもので、ふだんは印刷しません。'+
       '「印刷」をおすと別の画面がひらきます。用紙サイズは「長形3号」にしてください。</div>';
   h+=P.items.map(function(it, i){
@@ -3377,7 +3365,7 @@ function viewEnvP(){
 function doEnvPrint(){
   var P=S.envP; if(!P || !P.items.length) return;
   var O=envOpts();
-  var pages=P.items.map(function(it){ return envPage(it.f, {dx:O.dx, dy:O.dy, num:O.num, guide:P.guide}); });
+  var pages=P.items.map(function(it){ return envPage(it.f, {dx:O.dx, dy:O.dy, guide:P.guide}); });
   var css=ENV_CSS+"\n"+[
     "*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}",
     "html,body{margin:0;padding:0}",
@@ -3405,7 +3393,7 @@ function doEnvPrint(){
     '<title>封筒（長形3号） '+P.items.length+'枚</title><style>'+css+'</style></head><body>'+
     '<div class="tools"><div class="btns"><button onclick="window.print()">印刷する</button>'+
     '<button onclick="window.close()">とじる</button></div>'+
-    '<p>印刷の画面で、用紙サイズ「長形3号」・余白「なし」・倍率「既定（100%）」にしてください。'+
+    '<p>印刷の画面で、用紙サイズ「長形3号」・余白「なし」・倍率「既定（100%）」・向き「縦」にしてください。'+
     'プリンターの詳細設定では、給紙を「手差しトレイ」、用紙の種類を「封筒」にします。'+
     (P.guide?'<br>いまは試し刷りなので、封筒にもともとある赤枠・点線・社名の枠も細い線で印刷します。':'')+'</p></div>'+
     pages.join("")+'</body></html>');
