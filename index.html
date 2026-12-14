@@ -378,6 +378,28 @@ h1,h2,h3{margin:0; font-weight:800; letter-spacing:.02em}
 .gcell.on:active{background:#D7EBE4}
 .gcell.on{color:var(--ok); background:#EDF6F3}
 .gcell.x{color:var(--ng); background:#FBEEEC; font-size:12px}
+/* 配置表：押して変えたけれど、まだ「変更する」を押していない升 */
+.gcell.pend{box-shadow:inset 0 0 0 2px #E8A317; background:#FFF7DD !important}
+/* 配置表：人数が変わったときのお知らせ */
+.gnotes{margin:0 0 10px; background:#FFF7E6; border:1px solid #F1C873; border-radius:12px; padding:9px 12px; font-size:13px}
+.gnotes ul{margin:0; padding:0 0 0 2px; list-style:none}
+.gnotes li{padding:3px 0; line-height:1.5}
+.gnotes li b{font-weight:800}
+.gnotes li small{color:var(--ink2); margin-left:4px}
+.gnotes .gn-hd{display:flex; justify-content:space-between; align-items:center; font-weight:800; margin-bottom:2px}
+.gnotes .gn-hd button{border:none; background:#fff; border-radius:8px; padding:5px 10px; font-weight:800; cursor:pointer}
+/* 配置表：「変更しますか？」 */
+.gpask{position:fixed; inset:0; z-index:90; background:rgba(20,30,44,.45); display:flex; align-items:center; justify-content:center; padding:16px}
+.gpask .gp-box{background:var(--card); border-radius:16px; padding:18px 18px 14px; width:100%; max-width:380px; box-shadow:0 10px 40px rgba(0,0,0,.25)}
+.gpask h3{margin:0 0 8px; font-size:17px}
+.gpask .gp-who{font-size:14px; line-height:1.6}
+.gpask .gp-chg{margin:10px 0 4px; font-size:16px; font-weight:800}
+.gpask .gp-num{font-size:13.5px; color:#8A4508; font-weight:700}
+.gpask .gp-btns{display:flex; gap:8px; margin-top:14px}
+.gpask .gp-btns button{flex:1; padding:13px 0; border-radius:10px; font-size:15px; font-weight:800; cursor:pointer; border:none}
+.gpask .gp-yes{background:var(--ink); color:#fff}
+.gpask .gp-no{background:#EDF1F0; color:var(--ink)}
+.gpask .gp-back{display:block; margin:10px auto 0; border:none; background:none; color:var(--ink2); font-size:12.5px; text-decoration:underline; cursor:pointer}
 .gcell.dayng{color:#C3A9A5; background:#FAF3F2; font-size:11px}
 .gcell.dayok{color:#9CC4B7; background:#F3F9F7; font-size:11px}
 .gcell.on.warn{background:#FDF0D6; box-shadow:inset 0 0 0 2px var(--short)}
@@ -951,7 +973,7 @@ var S={
   newMember:"", siteQuery:"", siteGroup:"all", annMonth:0, printing:false,
   fyConfirm:false, scrollTop:false, loginId:"", memberPin:"", availDraft:{}, err:null,
   imp:null, impBusy:false, impMsg:"", calRich:true, showMates:true, printNames:true, printLayout:"grid", printKind:"sched", mxOrient:null, mxAvail:true, mxEmpty:true, hist:null, findQ:"", mpick:false, pickYear:null, printFor:null, viewMember:null, addOpen:false, addName:"", addId:"", addPin:"", addAdminPin:"", addErr:"", addBusy:false, addDone:null, addingMember:false, pinEdit:null, pinNew:"", pinAdmin:"", pinErr:"", pinBusy:false, pinShow:false, siteEdit:null, seErr:"", seBusy:false, seConfirm:false, cFilter:"active", sortMode:false, delMember:null, delBusy:false, delErr:"", teamNote:"",
-  contacts:{}, ctEdit:null, ctErr:"", ctBusy:false, cti:null, ctiBusy:false, ctiMsg:"", fax:null, fx:null, faxCfg:{}, ev:null, envP:null
+  contacts:{}, ctEdit:null, ctErr:"", ctBusy:false, cti:null, ctiBusy:false, ctiMsg:"", fax:null, fx:null, faxCfg:{}, ev:null, envP:null, gPend:null, gAsk:null, gNotes:[]
 };
 var _lastTab=null;
 var NAMES={};   /* 現場に記録された担当者名（協力者は名簿を読めないため） */
@@ -1044,7 +1066,7 @@ onAuthStateChanged(auth, async function(user){
     S.session=null; S.authed=false; S.booting=false; S.loginBusy=false;
     S.config={members:[],sites:[],services:[],showAnnualToMembers:true,memberOrder:[]};
     S.annualByFy={}; S.month=emptyMonth(); NAMES={};
-    S.contacts={}; S.ctEdit=null; S.cti=null; S.fx=null; S.fax=null; S.faxCfg={}; S.ev=null; S.envP=null;
+    S.contacts={}; S.ctEdit=null; S.cti=null; S.fx=null; S.fax=null; S.faxCfg={}; S.ev=null; S.envP=null; S.gPend=null; S.gAsk=null; S.gNotes=[];
     render(); return;
   }
   try{
@@ -1149,7 +1171,23 @@ function subscribeMonth(ym){
     Object.keys(jobs).forEach(function(k){
       jobs[k].sort(function(a,b){ return (a.start||"zz").localeCompare(b.start||"zz"); });
     });
-    S.month.jobs=jobs; S.syncedAt=new Date(); render();
+    /* 人数が変わった現場を見つけて、お知らせに入れる（管理者だけ。開いた直後は比べない） */
+    if(isAdmin() && S.month.jobsLoaded){
+      var before={}, changed=0;
+      Object.keys(S.month.jobs||{}).forEach(function(k){
+        (S.month.jobs[k]||[]).forEach(function(j){ before[j.id]=(j.assigned||[]).length; });
+      });
+      Object.keys(jobs).forEach(function(k){
+        jobs[k].forEach(function(j){
+          if(Object.prototype.hasOwnProperty.call(before, j.id)){
+            var n=(j.assigned||[]).length;
+            if(n!==before[j.id]){ gNote(j, j.date, before[j.id], n, true); changed++; }
+          }
+        });
+      });
+      if(changed && !isViewer()){ S.toast="人数が変わった現場があります（配置表の上に出しています）"; setTimeout(function(){ S.toast=null; render(); },3200); }
+    }
+    S.month.jobs=jobs; S.month.jobsLoaded=true; S.syncedAt=new Date(); render();
   }, err));
 
   if(isAdmin()){
@@ -1390,6 +1428,7 @@ function viewApp(){
   if(S.printing) h+=viewPrint();
   if(S.fax) h+=viewFax();
   if(S.envP && isAdmin() && !isViewer()) h+=viewEnvP();
+  if(S.gAsk && S.gPend) h+=viewGpAsk();
   if(S.toast) h+='<div class="toast">'+esc(S.toast)+'</div>';
   return h;
 }
@@ -1598,6 +1637,7 @@ function viewGrid(){
 
   var h=monthBar('<span id="gshort">'+gridShort()+'</span>');
   h+='<button class="pdf-btn" data-act="print-matrix">配置表を印刷する（PDF）</button>';
+  h+='<div id="gnotes">'+gridNotes()+'</div>';
   h+='<div class="gwrap" data-keep-scroll="grid"><table class="gtable" style="min-width:'+(152+ms.length*24)+'px"><thead><tr>'+
       '<th class="gd">日</th><th class="gs">現場・時間・人数</th>'+
       ms.map(function(m){ return '<th class="gm"><span class="gm-n">'+esc(m.name)+'</span></th>'; }).join("")+
@@ -1607,6 +1647,7 @@ function viewGrid(){
   h+=gridFoot(ms);
   h+='</tfoot></table></div>';
   h+='<p class="ghint"><b>升をおすたびに ○ → × → 空白 と変わります。</b>'+
+     'ほかの升や画面に移るときに「変更しますか？」と聞くので、「変更する」を押すと保存されます（黄色のわく＝まだ保存していない升）。<br>'+
      '○＝その現場に配置、×＝その現場には入らない、空白＝まだ決めていない。<br>'+
      'うすい ○ × は、ご本人が入れた「その日ぜんぶの出欠」です（うす緑＝出られる、うす赤＝出られない）。<br>'+
      'オレンジのわくは、出られないと言っている方を配置しているところです。<br>'+
@@ -1653,7 +1694,9 @@ function gridRows(rows, ms, today){
         '<td class="gs" data-act="day" data-v="'+r.date+'"><small>予定なし</small></td>'+
         ms.map(function(m){
           var st=((S.month.avail||{})[m.id]||{})[r.date];
-          return '<td class="gcell tap'+(st==="ng"?" dayng":st==="ok"?" dayok":"")+
+          var pd=gpIs(r.date, m.id, "");
+          if(pd) st=S.gPend.cur;
+          return '<td class="gcell tap'+(st==="ng"?" dayng":st==="ok"?" dayok":"")+(pd?" pend":"")+
             '" data-act="cell" data-d="'+r.date+'" data-m="'+m.id+'">'+
             (st==="ng"?"×":st==="ok"?"○":"")+'</td>'; }).join("")+'</tr>';
     }
@@ -1664,6 +1707,8 @@ function gridRows(rows, ms, today){
       ms.map(function(m){
         var on=(j.assigned||[]).indexOf(m.id)>=0;      /* この現場に配置 */
         var jng=(j.ng||[]).indexOf(m.id)>=0;           /* この現場には入らない */
+        var pd=gpIs(r.date, m.id, j.id);               /* 押したけれど、まだ保存していない */
+        if(pd){ on=(S.gPend.cur==="on"); jng=(S.gPend.cur==="ng"); }
         var av=((S.month.avail||{})[m.id]||{})[r.date]; /* ご本人の申告（その日ぜんぶ） */
         var cc, tx;
         if(on){       cc=" on";    tx="○"; }
@@ -1673,6 +1718,7 @@ function gridRows(rows, ms, today){
         else { cc=""; tx=""; }
         /* ご本人が「出られない」と言っている人を配置しているときは、印をつける */
         if(on && av==="ng") cc=" on warn";
+        if(pd) cc+=" pend";
         return '<td class="gcell tap'+cc+'" data-act="cell"'+
           ' data-j="'+j.id+'" data-d="'+r.date+'" data-m="'+m.id+'">'+tx+'</td>';
       }).join("")+'</tr>';
@@ -1691,8 +1737,139 @@ function gridRefresh(){
   var okb=patch("gbody", gridRows(rows, ms, today));
   var okf=patch("gfoot", gridFoot(ms));
   patch("gshort", gridShort());
+  patch("gnotes", gridNotes());
   return okb && okf;
 }
+
+/* ============================================================
+   配置表：1マスごとの「変更しますか？」と、人数が変わったときのお知らせ
+   ・升を押すと ○ → × → 空白 と変わるが、まだ保存しない（黄色のわく）
+   ・ほかの升・ボタン・タブに移るときに「変更しますか？」を出す。
+     「変更する」で保存、「やめる」で元に戻す。そのあと、押した先の操作を続ける
+   ・現場の人数（○の数）が変わったら、表の上に「○○署 12/15 3人→2人」と出す。
+     ほかの端末や日の画面で変わったときも出す
+   ============================================================ */
+function gpIs(d, m, j){ var P=S.gPend; return !!(P && P.d===d && P.m===m && P.j===(j||"")); }
+function gpJob(d, j){
+  if(!j) return null;
+  var L=(S.month.jobs||{})[d]||[];
+  for(var i=0;i<L.length;i++) if(L[i].id===j) return L[i];
+  return null;
+}
+/* 保存されている今の状態 */
+function gpSaved(d, m, j){
+  var job=gpJob(d, j);
+  if(job){
+    if((job.assigned||[]).indexOf(m)>=0) return "on";
+    if((job.ng||[]).indexOf(m)>=0) return "ng";
+    return "";
+  }
+  return (((S.month.avail||{})[m]||{})[d])||"";
+}
+function gpNext(cur, isJob){
+  if(isJob) return cur==="on" ? "ng" : (cur==="ng" ? "" : "on");
+  return cur==="ng" ? "" : "ng";
+}
+function gpChanged(){ var P=S.gPend; return !!(P && P.cur!==P.orig); }
+function gpLabel(st, isJob){
+  if(isJob) return st==="on" ? "○（配置）" : st==="ng" ? "×（この現場は入らない）" : "空白（まだ決めていない）";
+  return st==="ng" ? "×（出られない）" : st==="ok" ? "○（出られる）" : "空白";
+}
+function gpDay(d){ var x=parseYmd(d); return (x.getMonth()+1)+"月"+x.getDate()+"日（"+WD[x.getDay()]+"）"; }
+/* 「変更しますか？」を出す。t＝そのとき押されたもの（答えたあと、その操作を続ける） */
+function gpAsk(t){
+  var after=null;
+  if(t && t.getAttribute){
+    after={};
+    ["data-act","data-v","data-id","data-d","data-m","data-j","data-i"].forEach(function(k){
+      var x=t.getAttribute(k); if(x!=null) after[k]=x;
+    });
+  }
+  S.gAsk={after:after}; render();
+}
+function gpResume(after){
+  if(!after || !after["data-act"]) return;
+  var sel=Object.keys(after).map(function(k){
+    return '['+k+'="'+String(after[k]).replace(/\\/g,"\\\\").replace(/"/g,'\\"')+'"]';
+  }).join("");
+  setTimeout(function(){ try{ var el=document.querySelector(sel); if(el) el.click(); }catch(e){} }, 40);
+}
+function viewGpAsk(){
+  var P=S.gPend; if(!P) return "";
+  var job=gpJob(P.d, P.j), isJob=!!P.j;
+  var who='<b>'+esc(memberName(P.m))+'</b> さん<br>'+esc(gpDay(P.d))+'　'+(job?esc(job.site):"その日ぜんぶの出欠");
+  var num="";
+  if(job){
+    var n0=(job.assigned||[]).length, n1=n0+((P.cur==="on")?1:0)-((P.orig==="on")?1:0);
+    if(n1!==n0) num='<div class="gp-num">人数：'+n0+'人 → '+n1+'人'+(job.need?'（必要 '+job.need+'人）':'')+'</div>';
+  }
+  return '<div class="gpask"><div class="gp-box">'+
+    '<h3>変更しますか？</h3>'+
+    '<div class="gp-who">'+who+'</div>'+
+    '<div class="gp-chg">'+esc(gpLabel(P.orig,isJob))+' → '+esc(gpLabel(P.cur,isJob))+'</div>'+num+
+    '<div class="gp-btns"><button class="gp-yes" data-act="gp-yes">変更する</button>'+
+    '<button class="gp-no" data-act="gp-no">やめる（元に戻す）</button></div>'+
+    '<button class="gp-back" data-act="gp-back">もう少し直す</button>'+
+  '</div></div>';
+}
+/* 「変更する」：保存する */
+async function gpCommit(){
+  var P=S.gPend; if(!P || P.cur===P.orig) return;
+  var job=gpJob(P.d, P.j);
+  if(job){
+    var a=(job.assigned||[]).slice(), nm=(job.assignedNames||[]).slice(), g=(job.ng||[]).slice();
+    var n0=a.length, at=a.indexOf(P.m), gt=g.indexOf(P.m);
+    if(P.cur==="on"){
+      if(at<0){ a.push(P.m); nm.push(memberName(P.m)); }
+      if(gt>=0) g.splice(gt,1);
+    }else if(P.cur==="ng"){
+      if(at>=0){ a.splice(at,1); nm.splice(at,1); }
+      if(g.indexOf(P.m)<0) g.push(P.m);
+    }else{
+      if(at>=0){ a.splice(at,1); nm.splice(at,1); }
+      if(gt>=0) g.splice(gt,1);
+    }
+    job.assigned=a; job.assignedNames=nm; job.ng=g;
+    if(a.length!==n0) gNote(job, P.d, n0, a.length, false);
+    try{
+      await setDoc(doc(db,"months",S.ym,"jobs",job.id), {assigned:a, assignedNames:nm, ng:g}, {merge:true});
+    }catch(e){
+      flash("保存できませんでした。画面を元に戻します（"+(e.code||e.message||"")+"）");
+      subscribeMonth(S.ym);
+    }
+  }else if(!P.j){
+    S.month.avail=S.month.avail||{};
+    S.month.avail[P.m]=S.month.avail[P.m]||{};
+    if(P.cur==="ng") S.month.avail[P.m][P.d]="ng"; else delete S.month.avail[P.m][P.d];
+    try{
+      await setAvail(P.m, P.d, P.cur==="ng" ? "ng" : null);
+    }catch(e){
+      flash("保存できませんでした。画面を元に戻します（"+(e.code||e.message||"")+"）");
+      subscribeMonth(S.ym);
+    }
+  }
+}
+/* 人数が変わったお知らせ（新しいものが上。5件まで） */
+function gNote(job, d, from, to, remote){
+  S.gNotes=S.gNotes||[];
+  S.gNotes.unshift({d:d, site:job.site||"", from:from, to:to, need:job.need||0, remote:!!remote,
+    at:new Date().toTimeString().slice(0,5)});
+  if(S.gNotes.length>5) S.gNotes.length=5;
+}
+function gridNotes(){
+  var L=S.gNotes||[]; if(!L.length) return "";
+  return '<div class="gnotes"><div class="gn-hd"><span>🔔 人数が変わりました</span>'+
+    '<button data-act="gnote-close">とじる</button></div><ul>'+
+    L.map(function(n){
+      var tail=n.need ? '（必要 '+n.need+'人'+(n.to<n.need?'・あと'+(n.need-n.to)+'人':'')+'）' : '';
+      return '<li><b>'+esc(gpDay(n.d))+'　'+esc(n.site)+'</b>：'+n.from+'人 → <b>'+n.to+'人</b>'+tail+
+        '<small>'+esc(n.at)+(n.remote?'・ほかの画面で変更':'')+'</small></li>';
+    }).join("")+'</ul></div>';
+}
+/* ページを閉じるときに、まだ保存していない升があれば知らせる */
+window.addEventListener("beforeunload", function(e){
+  if(gpChanged()){ e.preventDefault(); e.returnValue=""; return ""; }
+});
 
 /* ---------- 年間予定 ---------- */
 function viewAnnual(){
@@ -4832,6 +5009,12 @@ document.addEventListener("click", async function(ev){
     if(act==="tab" && ["import","team"].indexOf(v)>=0) return;
   }
 
+  /* 配置表：変えたままの升があれば、ほかを押す前に「変更しますか？」 */
+  if(S.gPend && act!=="cell" && act.indexOf("gp-")!==0){
+    if(gpChanged()){ if(!S.gAsk) gpAsk(t); return; }
+    S.gPend=null;
+  }
+
   switch(act){
     case "noop": break;
     case "login": await doLogin(S.loginId, S.memberPin); break;
@@ -5044,62 +5227,42 @@ document.addEventListener("click", async function(ev){
     case "mprint": S.viewMember=null; S.printing=true; S.printKind="sched"; S.printFor=v; S.scrollTop=true; render(); break;
     case "hist-load": await loadSiteHistory(v); break;
 
-    /* 配置表の升：おすたびに ○ → ✕ → 空白 */
+    /* 配置表の升：おすたびに ○ → ✕ → 空白（保存は「変更しますか？」で「変更する」を押したとき） */
     case "cell": {
       try{
         if(ev.preventDefault) ev.preventDefault();
         var sel0=window.getSelection && window.getSelection();
         if(sel0 && sel0.removeAllRanges) sel0.removeAllRanges();
       }catch(e0){}
-      var cd=t.getAttribute("data-d"), cm=t.getAttribute("data-m"), cj=t.getAttribute("data-j");
-      var job=null;
-      if(cj){
-        var dayJobs=(S.month.jobs||{})[cd]||[];
-        for(var q=0;q<dayJobs.length;q++) if(dayJobs[q].id===cj) job=dayJobs[q];
+      if(S.gAsk) break;
+      var cd=t.getAttribute("data-d"), cm=t.getAttribute("data-m"), cj=t.getAttribute("data-j")||"";
+      if(cj && !gpJob(cd, cj)) cj="";
+      if(S.gPend && !gpIs(cd, cm, cj)){
+        if(gpChanged()){ gpAsk(t); break; }
+        S.gPend=null;
       }
-      if(job){
-        /* 現場のある行：この現場だけの ○ → × → 空白 */
-        var isOn=(job.assigned||[]).indexOf(cm)>=0;
-        var isJng=(job.ng||[]).indexOf(cm)>=0;
-        var next = isOn ? "ng" : (isJng ? "" : "on");
-
-        var a=(job.assigned||[]).slice(), nm=(job.assignedNames||[]).slice(), g=(job.ng||[]).slice();
-        var at=a.indexOf(cm), gt=g.indexOf(cm);
-        if(next==="on"){
-          if(at<0){ a.push(cm); nm.push(memberName(cm)); }
-          if(gt>=0) g.splice(gt,1);
-        }else if(next==="ng"){
-          if(at>=0){ a.splice(at,1); nm.splice(at,1); }
-          if(gt<0) g.push(cm);
-        }else{
-          if(at>=0){ a.splice(at,1); nm.splice(at,1); }
-          if(gt>=0) g.splice(gt,1);
-        }
-        job.assigned=a; job.assignedNames=nm; job.ng=g;
-        if(S.tab!=="grid" || !gridRefresh()) render();
-        try{
-          await setDoc(doc(db,"months",S.ym,"jobs",job.id),
-            {assigned:a, assignedNames:nm, ng:g}, {merge:true});
-        }catch(e){
-          flash("保存できませんでした。画面を元に戻します（"+(e.code||e.message||"")+"）");
-          subscribeMonth(S.ym);
-        }
-      }else{
-        /* 現場のない日：その日ぜんぶの出欠 */
-        var wasNg=(((S.month.avail||{})[cm]||{})[cd])==="ng";
-        S.month.avail=S.month.avail||{};
-        S.month.avail[cm]=S.month.avail[cm]||{};
-        if(wasNg) delete S.month.avail[cm][cd]; else S.month.avail[cm][cd]="ng";
-        if(S.tab!=="grid" || !gridRefresh()) render();
-        try{
-          await setAvail(cm, cd, wasNg ? null : "ng");
-        }catch(e){
-          flash("保存できませんでした。画面を元に戻します（"+(e.code||e.message||"")+"）");
-          subscribeMonth(S.ym);
-        }
-      }
+      if(!S.gPend){ var o0=gpSaved(cd, cm, cj); S.gPend={d:cd, m:cm, j:cj, orig:o0, cur:o0}; }
+      S.gPend.cur=gpNext(S.gPend.cur, !!cj);
+      if(S.tab!=="grid" || !gridRefresh()) render();
       break;
     }
+    case "gp-yes": {
+      var gaf=S.gAsk && S.gAsk.after;
+      S.gAsk=null;
+      await gpCommit();
+      S.gPend=null;
+      render();
+      gpResume(gaf);
+      break;
+    }
+    case "gp-no": {
+      var gaf2=S.gAsk && S.gAsk.after;
+      S.gAsk=null; S.gPend=null; render();
+      gpResume(gaf2);
+      break;
+    }
+    case "gp-back": S.gAsk=null; render(); break;
+    case "gnote-close": S.gNotes=[]; if(!patch("gnotes","")) render(); break;
     case "hist-close": S.hist=null; render(); break;
     case "hist-day": {
       var hy=v.slice(0,7);
