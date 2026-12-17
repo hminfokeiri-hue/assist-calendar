@@ -3269,14 +3269,11 @@ async function fxStampLoad(file){
    ・「封筒」タブで作る。予定（期間をえらぶ）からか、契約先からえらぶ
    ・宛名・部署と担当者・〒・住所は、契約先の連絡先から入る（印刷の前に1枚ずつ直せる）
    ・位置は会社の長3封筒（〒の赤枠・点線2本・左下に社名入り）に合わせてある。
-     〒の枠は日本郵便の定め（枠まで上端から12mm・右端から8mm）と、実物の写真で測った間隔
+     〒の枠・点線・社名の枠は、12/17に元の封筒の写真で測りなおした位置（社内印刷用PDFの12/17版と同じ）
    ・プリンターのずれは「位置合わせ」で mm 単位に直せる（config/contacts の fax.env に保存。
      連絡先と同じく、管理者と社長用しか読めない場所）
    ============================================================ */
 var ENV={
-  zipX:[52.6,45.6,38.6,31.1,24.3,17.5,10.7],   /* 右端から、〒の各枠のまん中まで（mm） */
-  zipW:[5.7,5.7,5.7,5.4,5.4,5.4,5.4],
-  zipY:16.0, zipH:8.0,                          /* 上端から枠のまん中まで・枠の高さ（mm） */
   /* 行の位置（用紙はたて長のまま）：x＝右端から行のまん中まで、top〜bottom＝書ける範囲（上端から）、pt＝文字の大きさ。
      封筒を横にして読むと、x が上からの位置、top が左からの位置になる */
   addr1:{x:15, top:36, bottom:195, pt:14},
@@ -3284,14 +3281,22 @@ var ENV={
   addr2:{x:22, top:40, bottom:195, pt:14},
   atena:{x:43, top:40, bottom:175, pt:20},
   dept:{x:60, top:56, bottom:190, pt:16},
-  /* 封筒にもともと印刷してあるもの（試し刷りと画面の見本だけに描く） */
-  lineR:31, lineL:55, lineTop:22, lineBottom:150,
-  coBox:{left:7, right:47, top:151, bottom:228},
-  /* 社内で刷った封筒（12/17。無地のウグイスに社名の枠などを刷ったら、全体が約93%に縮んで少し下・内側に寄った）。
-     写真から測った値：左端からの位置＝ox＋sx×元の位置、上端からの位置＝oy＋sy×元の位置（mm） */
+  /* 封筒にもともと印刷してあるもの。〒の枠は [左端から, 上端から, 幅, 高さ]（線のまん中・mm）、点線は左端から。
+     std＝元の会社の封筒（12/17に写真で実測。12/17版の社内印刷用PDFも同じ位置）
+     old＝12/15版の社内印刷用PDFの位置（これを約93%に縮めて刷ったのが fit） */
+  lay:{
+    std:{zip:[[63.35,10.5,6.2,8.6],[70.35,10.5,6.2,8.6],[77.35,10.5,6.2,8.6],
+              [85.2,10.5,6.0,8.45],[92.05,10.5,6.0,8.45],[98.9,10.5,6.0,8.45],[105.75,10.5,6.0,8.45]],
+         lines:[63.65,87.85], lineTop:29.4, lineBottom:149.8, coBox:{left:9.1, right:46.2, top:149.8, bottom:224.4}},
+    old:{zip:[[64.69,12.04,5.56,7.94],[71.57,12.04,5.56,7.94],[78.71,12.04,5.3,7.94],
+              [86.39,12.04,5.02,7.94],[93.27,12.04,5.02,7.94],[99.88,12.04,5.29,7.94],[106.76,12.04,5.03,7.94]],
+         lines:[64.95,88.77], lineTop:21.96, lineBottom:150.02, coBox:{left:7.01, right:46.96, top:151.21, bottom:227.94}}
+  },
+  /* 12/17に前のPDFで刷った封筒（全体が約93%に縮んで少し下・内側に寄った）。写真から測った値：
+     左端からの位置＝ox＋sx×PDFの位置、上端からの位置＝oy＋sy×PDFの位置（mm） */
   fit:{sx:0.935, ox:4.3, sy:0.922, oy:9.2}
 };
-var ENV_ZM=[["std","元の会社の封筒（〒の赤枠が印刷屋さんで入っているもの）"],["fit","社内で刷った封筒（12/17に刷ったもの・〒の赤枠が少し小さめで下寄り）"]];
+var ENV_ZM=[["std","元の会社の封筒の位置（印刷屋さんの封筒と、12/17に直したPDFで刷った封筒）"],["fit","12/17の朝に前のPDFで刷った封筒（〒の赤枠が少し小さめで下寄り）"]];
 var ENV_NUMS=[["kan10","漢数字（三十・十二）"],["kan","漢数字（三〇・一二）"],["zen","数字のまま（３０）"]];
 
 var ENV_CSS=[
@@ -3318,14 +3323,14 @@ function envZm(){ return envCfg().zm==="fit" ? "fit" : "std"; }
 function envOpts(){ var c=envCfg(); return {dx:Number(c.dx)||0, dy:Number(c.dy)||0, num:envNumMode(), zm:envZm()}; }
 /* 〒の枠・点線・社名の枠の位置（元の封筒の位置 → 選んだ封筒での位置）。L＝左端から、T＝上端から（mm） */
 function envGeo(zm){
-  var F=(zm==="fit")?ENV.fit:{sx:1, ox:0, sy:1, oy:0};
-  return {sx:F.sx, sy:F.sy, L:function(l){ return F.ox+F.sx*l; }, T:function(t){ return F.oy+F.sy*t; }};
+  var fit=(zm==="fit"), F=fit?ENV.fit:{sx:1, ox:0, sy:1, oy:0};
+  return {sx:F.sx, sy:F.sy, lay:fit?ENV.lay.old:ENV.lay.std,
+    L:function(l){ return F.ox+F.sx*l; }, T:function(t){ return F.oy+F.sy*t; }};
 }
 function envZipBoxes(zm){
   var G=envGeo(zm);
-  return ENV.zipX.map(function(x,i){
-    var w=ENV.zipW[i];
-    return {left:G.L(120-x-w/2), top:G.T(ENV.zipY-ENV.zipH/2), w:w*G.sx, h:ENV.zipH*G.sy};
+  return G.lay.zip.map(function(z){
+    return {left:G.L(z[0]), top:G.T(z[1]), w:z[2]*G.sx, h:z[3]*G.sy};
   });
 }
 function envBoxStyle(b){ return 'left:'+b.left.toFixed(2)+'mm;top:'+b.top.toFixed(2)+'mm;width:'+b.w.toFixed(2)+'mm;height:'+b.h.toFixed(2)+'mm'; }
@@ -3352,11 +3357,11 @@ function envInner(f, o){
   if(o.guide){
     h+='<div class="env-ge"></div>';
     h+=boxes.map(function(b){ return '<div class="env-gz" style="'+envBoxStyle(b)+'"></div>'; }).join("");
-    [ENV.lineR, ENV.lineL].forEach(function(x){
-      h+='<div class="env-gl" style="left:'+G.L(120-x).toFixed(2)+'mm;top:'+G.T(ENV.lineTop).toFixed(2)+'mm;height:'+
-        ((ENV.lineBottom-ENV.lineTop)*G.sy).toFixed(2)+'mm"></div>';
+    G.lay.lines.forEach(function(x){
+      h+='<div class="env-gl" style="left:'+G.L(x).toFixed(2)+'mm;top:'+G.T(G.lay.lineTop).toFixed(2)+'mm;height:'+
+        ((G.lay.lineBottom-G.lay.lineTop)*G.sy).toFixed(2)+'mm"></div>';
     });
-    var b=ENV.coBox;
+    var b=G.lay.coBox;
     h+='<div class="env-gb" style="left:'+G.L(b.left).toFixed(2)+'mm;top:'+G.T(b.top).toFixed(2)+'mm;width:'+
       ((b.right-b.left)*G.sx).toFixed(2)+'mm;height:'+((b.bottom-b.top)*G.sy).toFixed(2)+'mm">'+
       '株式会社ホームメンテナンス</div>';
@@ -3498,7 +3503,7 @@ function viewEnvTab(){
   var dx=(X.dx!=null?X.dx:String(O.dx)), dy=(X.dy!=null?X.dy:String(O.dy)), num=X.num||O.num;
   h+='<section class="blk"><div class="blk-hd"><h3>位置合わせ</h3>'+
     '<button class="add" data-act="ev-set">'+(X.setOpen?"とじる":"ひらく")+'</button></div>'+
-    '<p class="hint">いまは「'+(O.zm==="fit"?"社内で刷った封筒（12/17）":"元の会社の封筒")+'」の〒の赤枠に合わせて刷ります。</p>';
+    '<p class="hint">いまは「'+(O.zm==="fit"?"12/17の朝に前のPDFで刷った封筒":"元の会社の封筒の位置")+'」の〒の赤枠に合わせて刷ります。</p>';
   if(X.setOpen){
     h+='<p class="hint" style="margin-top:6px"><b>どの封筒に刷りますか</b>（押すとすぐ切りかわります）</p>'+
       '<div class="sheetlist">'+ENV_ZM.map(function(z){
@@ -3550,7 +3555,7 @@ function viewEnvP(){
     '<div class="pv-note">欄を直すと、見本にすぐ出ます（見本は封筒を横にして読む向きです。直したところは、この画面をとじると元に戻ります）。'+
       '緑の見本の赤枠・点線・社名の枠は封筒にもともと印刷してあるもので、ふだんは印刷しません。'+
       '「印刷」をおすと別の画面がひらきます。用紙サイズは「長形3号」にしてください。'+
-      '<br>〒は「'+(envZm()==="fit"?"社内で刷った封筒（12/17）":"元の会社の封筒")+'」の赤枠に合わせています（封筒タブの「位置合わせ」で切りかえ）。</div>';
+      '<br>〒は「'+(envZm()==="fit"?"12/17の朝に前のPDFで刷った封筒":"元の会社の封筒の位置")+'」の赤枠に合わせています（封筒タブの「位置合わせ」で切りかえ）。</div>';
   h+=P.items.map(function(it, i){
     var miss=!(String(it.f.zip||"").trim() && String(it.f.a1||"").trim());
     return (miss?'<p class="fxwarn">'+esc((siteById(it.siteId)||{}).name||"")+'：〒か住所が入っていません。下の欄に入れるか、施設の画面の「連絡先」で登録してください。</p>':'')+
@@ -5187,7 +5192,7 @@ document.addEventListener("click", async function(ev){
     case "ev-zm": {
       var zmv=(v==="fit")?"fit":"std";
       if(zmv===envZm()) break;
-      if(await saveFaxCfg({env:{zm:zmv}}, (zmv==="fit"?"社内で刷った封筒":"元の会社の封筒")+"に合わせて刷るようにしました")) render();
+      if(await saveFaxCfg({env:{zm:zmv}}, (zmv==="fit"?"12/17の朝に前のPDFで刷った封筒":"元の会社の封筒の位置")+"に合わせて刷るようにしました")) render();
       break;
     }
     case "envp-close": S.envP=null; render(); break;
