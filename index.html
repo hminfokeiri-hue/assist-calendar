@@ -3286,8 +3286,12 @@ var ENV={
   dept:{x:60, top:56, bottom:190, pt:16},
   /* 封筒にもともと印刷してあるもの（試し刷りと画面の見本だけに描く） */
   lineR:31, lineL:55, lineTop:22, lineBottom:150,
-  coBox:{left:7, right:47, top:151, bottom:228}
+  coBox:{left:7, right:47, top:151, bottom:228},
+  /* 社内で刷った封筒（12/17。無地のウグイスに社名の枠などを刷ったら、全体が約93%に縮んで少し下・内側に寄った）。
+     写真から測った値：左端からの位置＝ox＋sx×元の位置、上端からの位置＝oy＋sy×元の位置（mm） */
+  fit:{sx:0.935, ox:4.3, sy:0.922, oy:9.2}
 };
+var ENV_ZM=[["std","元の会社の封筒（〒の赤枠が印刷屋さんで入っているもの）"],["fit","社内で刷った封筒（12/17に刷ったもの・〒の赤枠が少し小さめで下寄り）"]];
 var ENV_NUMS=[["kan10","漢数字（三十・十二）"],["kan","漢数字（三〇・一二）"],["zen","数字のまま（３０）"]];
 
 var ENV_CSS=[
@@ -3310,7 +3314,21 @@ var ENV_CSS=[
 /* ---- 保存してある位置合わせ ---- */
 function envCfg(){ return faxCfg().env||{}; }
 function envNumMode(){ var m=envCfg().num; return (m==="kan"||m==="zen") ? m : "kan10"; }
-function envOpts(){ var c=envCfg(); return {dx:Number(c.dx)||0, dy:Number(c.dy)||0, num:envNumMode()}; }
+function envZm(){ return envCfg().zm==="fit" ? "fit" : "std"; }
+function envOpts(){ var c=envCfg(); return {dx:Number(c.dx)||0, dy:Number(c.dy)||0, num:envNumMode(), zm:envZm()}; }
+/* 〒の枠・点線・社名の枠の位置（元の封筒の位置 → 選んだ封筒での位置）。L＝左端から、T＝上端から（mm） */
+function envGeo(zm){
+  var F=(zm==="fit")?ENV.fit:{sx:1, ox:0, sy:1, oy:0};
+  return {sx:F.sx, sy:F.sy, L:function(l){ return F.ox+F.sx*l; }, T:function(t){ return F.oy+F.sy*t; }};
+}
+function envZipBoxes(zm){
+  var G=envGeo(zm);
+  return ENV.zipX.map(function(x,i){
+    var w=ENV.zipW[i];
+    return {left:G.L(120-x-w/2), top:G.T(ENV.zipY-ENV.zipH/2), w:w*G.sx, h:ENV.zipH*G.sy};
+  });
+}
+function envBoxStyle(b){ return 'left:'+b.left.toFixed(2)+'mm;top:'+b.top.toFixed(2)+'mm;width:'+b.w.toFixed(2)+'mm;height:'+b.h.toFixed(2)+'mm'; }
 
 /* ---- 宛名の文字（横書きなので数字や「－」はそのまま。半角の空白だけ全角に） ---- */
 function envVert(s){
@@ -3330,25 +3348,24 @@ function envCol(txt, c){
 /* ---- 1枚ぶんの中身（f＝{zip,a1,a2,atena,dept}） ----
    o.guide：封筒にもともと印刷してある枠や点線も描く（試し刷り・画面の見本） */
 function envInner(f, o){
-  var h="";
+  var h="", zm=(o.zm==="fit")?"fit":"std", G=envGeo(zm), boxes=envZipBoxes(zm);
   if(o.guide){
     h+='<div class="env-ge"></div>';
-    h+=ENV.zipX.map(function(x,i){
-      return '<div class="env-gz" style="right:'+(x-ENV.zipW[i]/2).toFixed(2)+'mm;top:'+(ENV.zipY-ENV.zipH/2).toFixed(2)+'mm;'+
-        'width:'+ENV.zipW[i]+'mm;height:'+ENV.zipH+'mm"></div>';
-    }).join("");
+    h+=boxes.map(function(b){ return '<div class="env-gz" style="'+envBoxStyle(b)+'"></div>'; }).join("");
     [ENV.lineR, ENV.lineL].forEach(function(x){
-      h+='<div class="env-gl" style="right:'+x+'mm;top:'+ENV.lineTop+'mm;height:'+(ENV.lineBottom-ENV.lineTop)+'mm"></div>';
+      h+='<div class="env-gl" style="left:'+G.L(120-x).toFixed(2)+'mm;top:'+G.T(ENV.lineTop).toFixed(2)+'mm;height:'+
+        ((ENV.lineBottom-ENV.lineTop)*G.sy).toFixed(2)+'mm"></div>';
     });
     var b=ENV.coBox;
-    h+='<div class="env-gb" style="left:'+b.left+'mm;top:'+b.top+'mm;width:'+(b.right-b.left)+'mm;height:'+(b.bottom-b.top)+'mm">'+
+    h+='<div class="env-gb" style="left:'+G.L(b.left).toFixed(2)+'mm;top:'+G.T(b.top).toFixed(2)+'mm;width:'+
+      ((b.right-b.left)*G.sx).toFixed(2)+'mm;height:'+((b.bottom-b.top)*G.sy).toFixed(2)+'mm">'+
       '株式会社ホームメンテナンス</div>';
   }
   var z=String(f.zip||"").normalize("NFKC").replace(/\D/g,"");
   if(z.length===7){
-    h+=ENV.zipX.map(function(x,i){
-      return '<div class="env-z" style="right:'+(x-ENV.zipW[i]/2).toFixed(2)+'mm;top:'+(ENV.zipY-ENV.zipH/2).toFixed(2)+'mm;'+
-        'width:'+ENV.zipW[i]+'mm;height:'+ENV.zipH+'mm">'+z.charAt(i)+'</div>';
+    var zpt=(20*Math.min(G.sx, G.sy)).toFixed(1);
+    h+=boxes.map(function(b,i){
+      return '<div class="env-z" style="'+envBoxStyle(b)+';font-size:'+zpt+'pt">'+z.charAt(i)+'</div>';
     }).join("");
   }
   var a1=envVert(f.a1), a2=envVert(f.a2);
@@ -3480,8 +3497,15 @@ function viewEnvTab(){
   var O=envOpts();
   var dx=(X.dx!=null?X.dx:String(O.dx)), dy=(X.dy!=null?X.dy:String(O.dy)), num=X.num||O.num;
   h+='<section class="blk"><div class="blk-hd"><h3>位置合わせ</h3>'+
-    '<button class="add" data-act="ev-set">'+(X.setOpen?"とじる":"ひらく")+'</button></div>';
+    '<button class="add" data-act="ev-set">'+(X.setOpen?"とじる":"ひらく")+'</button></div>'+
+    '<p class="hint">いまは「'+(O.zm==="fit"?"社内で刷った封筒（12/17）":"元の会社の封筒")+'」の〒の赤枠に合わせて刷ります。</p>';
   if(X.setOpen){
+    h+='<p class="hint" style="margin-top:6px"><b>どの封筒に刷りますか</b>（押すとすぐ切りかわります）</p>'+
+      '<div class="sheetlist">'+ENV_ZM.map(function(z){
+        var on=(O.zm===z[0]);
+        return '<button class="srow'+(on?" on":"")+'" data-act="ev-zm" data-v="'+z[0]+'"><span class="sbox">✓</span>'+
+          '<span class="smid"><b>'+esc(z[1])+'</b></span></button>';
+      }).join("")+'</div>';
     h+='<p class="hint">はじめての時は、作る画面の「試し刷り（枠も印刷）」をオンにして1枚刷ってください。'+
       '細い赤枠が封筒の〒の赤枠からずれていたら、そのずれをここで直します（例：右に2mmずれていたら「横」に -2）。</p>'+
       '<div class="f-row">'+
@@ -3515,7 +3539,7 @@ function evMake(){
 function envPreview(i){
   var it=S.envP.items[i];
   /* 画面の見本は、封筒を横にして読む向きで出す */
-  return '<div class="evp-rot">'+envPage(it.f, {dx:0, dy:0, guide:true}, "sample")+'</div>';
+  return '<div class="evp-rot">'+envPage(it.f, {dx:0, dy:0, guide:true, zm:envZm()}, "sample")+'</div>';
 }
 function viewEnvP(){
   var P=S.envP;
@@ -3525,7 +3549,8 @@ function viewEnvP(){
       '<button class="go" data-act="envp-go">印刷（'+P.items.length+'枚）</button></div>'+
     '<div class="pv-note">欄を直すと、見本にすぐ出ます（見本は封筒を横にして読む向きです。直したところは、この画面をとじると元に戻ります）。'+
       '緑の見本の赤枠・点線・社名の枠は封筒にもともと印刷してあるもので、ふだんは印刷しません。'+
-      '「印刷」をおすと別の画面がひらきます。用紙サイズは「長形3号」にしてください。</div>';
+      '「印刷」をおすと別の画面がひらきます。用紙サイズは「長形3号」にしてください。'+
+      '<br>〒は「'+(envZm()==="fit"?"社内で刷った封筒（12/17）":"元の会社の封筒")+'」の赤枠に合わせています（封筒タブの「位置合わせ」で切りかえ）。</div>';
   h+=P.items.map(function(it, i){
     var miss=!(String(it.f.zip||"").trim() && String(it.f.a1||"").trim());
     return (miss?'<p class="fxwarn">'+esc((siteById(it.siteId)||{}).name||"")+'：〒か住所が入っていません。下の欄に入れるか、施設の画面の「連絡先」で登録してください。</p>':'')+
@@ -3542,7 +3567,7 @@ function viewEnvP(){
 function doEnvPrint(){
   var P=S.envP; if(!P || !P.items.length) return;
   var O=envOpts();
-  var pages=P.items.map(function(it){ return envPage(it.f, {dx:O.dx, dy:O.dy, guide:P.guide}); });
+  var pages=P.items.map(function(it){ return envPage(it.f, {dx:O.dx, dy:O.dy, guide:P.guide, zm:O.zm}); });
   var css=ENV_CSS+"\n"+[
     "*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}",
     "html,body{margin:0;padding:0}",
@@ -5157,6 +5182,12 @@ document.addEventListener("click", async function(ev){
       if(await saveFaxCfg({env:{dx:edx, dy:edy, num:enm}}, "位置合わせを保存しました（横 "+edx+"mm・たて "+edy+"mm）")){
         S.ev.dx=null; S.ev.dy=null; S.ev.num=null; render();
       }
+      break;
+    }
+    case "ev-zm": {
+      var zmv=(v==="fit")?"fit":"std";
+      if(zmv===envZm()) break;
+      if(await saveFaxCfg({env:{zm:zmv}}, (zmv==="fit"?"社内で刷った封筒":"元の会社の封筒")+"に合わせて刷るようにしました")) render();
       break;
     }
     case "envp-close": S.envP=null; render(); break;
